@@ -1,6 +1,7 @@
 ﻿using System.Text.Json;
 using api.Models;
 using api.Services;
+using Microsoft.AspNetCore.Authorization;
 using api.Data;
 using api.Data.Entities;
 using Microsoft.AspNetCore.Mvc;
@@ -8,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace api.Controllers
 {
-    [ApiController, Route("recordings")]
+    [ApiController, Route("recordings"), Authorize]
     public class RecordingController : Controller
     {
         private readonly IWhisperClient _whisperClient;
@@ -91,7 +92,7 @@ namespace api.Controllers
 
                 RecordingDTO recording = await _recordingService.SaveRecordingAsync(
                     audioFileName,
-                    request.UserId,
+                    User.GetUserId(),
                     request.SubjectId,
                     request.Title,
                     ct
@@ -112,7 +113,7 @@ namespace api.Controllers
             (await _recordingService.GetRecordingsAsync(ct)).Select(r => r.Dto());
 
         [HttpPatch]
-        [Route("{id:int}/patchtitle")]
+        [Route("{id:int}/title")]
         public async Task<IActionResult> PatchTitle(
             [FromRoute] int id,
             [FromBody] string newTitle,
@@ -130,7 +131,7 @@ namespace api.Controllers
         }
 
         [HttpPatch]
-        [Route("{id:int}/patchsubject")]
+        [Route("{id:int}/subject")]
         public async Task<IActionResult> PatchSubject(
             [FromRoute] int id,
             [FromBody] int newSubjectId,
@@ -253,6 +254,8 @@ namespace api.Controllers
             }
         }
 
+        [AllowAnonymous]
+        //[Host()]
         [HttpPost("{id}/transcription-callback")]
         [RequestSizeLimit(50 * 1024 * 1024)]
         public async Task<IActionResult> TranscriptionCallback(
@@ -309,15 +312,16 @@ namespace api.Controllers
                 return Ok(new { id, status = "failed", error = errorMsg });
             }
 
+            var textFile = $"{id}.txt";
             var jsonFilePath = Path.Combine(_recordingsDirectory, $"{id}.json");
-            var textFilePath = Path.Combine(_recordingsDirectory, $"{id}.txt");
+            var textFilePath = Path.Combine(_recordingsDirectory, textFile);
 
             await System.IO.File.WriteAllBytesAsync(jsonFilePath, rawBytes, ct);
             await System.IO.File.WriteAllTextAsync(textFilePath, payload.Text ?? string.Empty, ct);
 
             if (recording != null)
             {
-                recording.NotePath = textFilePath;
+                recording.NotePath = textFile;
                 recording.ProcessingResults.Add(new ProcessingResult
                 {
                     Step = ProcessingStep.Transcription,
