@@ -12,6 +12,11 @@ public class RecordingService(AppDbContext db)
         return await db.Recordings.ToListAsync(ct);
     }
 
+    public async Task<Recording?> GetRecordingByIdAsync(int id, CancellationToken ct)
+    {
+        return await db.Recordings.FirstOrDefaultAsync(r => r.Id == id, ct);
+    }
+
     public async Task<RecordingDTO> SaveRecordingAsync(
         string filePath,
         int userId,
@@ -32,5 +37,17 @@ public class RecordingService(AppDbContext db)
         await db.SaveChangesAsync(ct);
 
         return entity.Dto();
+    }
+
+    public async Task UpdateRecordingAsync(Recording recording, CancellationToken ct)
+    {
+        db.Recordings.Update(recording);
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task DeleteRecordingAsync(Recording recording, CancellationToken ct)
+    {
+        db.Recordings.Remove(recording);
+        await db.SaveChangesAsync(ct);
     }
 }

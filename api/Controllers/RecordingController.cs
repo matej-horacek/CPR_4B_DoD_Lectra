@@ -54,9 +54,60 @@ namespace api.Controllers
                 throw;
             }
         }
-        
+
         [HttpGet]
         public async Task<IEnumerable<RecordingDTO>> GetAll(CancellationToken ct) =>
             (await recordingService.GetRecordingsAsync(ct)).Select(r => r.Dto());
+
+        [HttpPatch]
+        [Route("{id:int}/patchtitle")]
+        public async Task<IActionResult> PatchTitle(
+            [FromRoute] int id,
+            [FromBody] string newTitle,
+            CancellationToken ct
+        )
+        {
+            var recording = await recordingService.GetRecordingByIdAsync(id, ct);
+            if (recording is null)
+                return NotFound();
+
+            recording.Title = newTitle;
+            await recordingService.UpdateRecordingAsync(recording, ct);
+
+            return Ok(recording.Dto());
+        }
+
+        [HttpPatch]
+        [Route("{id:int}/patchsubject")]
+        public async Task<IActionResult> PatchSubject(
+            [FromRoute] int id,
+            [FromBody] int newSubjectId,
+            CancellationToken ct
+        )
+        {
+            var recording = await recordingService.GetRecordingByIdAsync(id, ct);
+            if (recording is null)
+                return NotFound();
+
+            recording.SubjectId = newSubjectId;
+            await recordingService.UpdateRecordingAsync(recording, ct);
+
+            return Ok(recording.Dto());
+        }
+
+        [HttpDelete]
+        [Route("{id:int}")]
+        public async Task<IActionResult> Delete([FromRoute] int id, CancellationToken ct)
+        {
+            var recording = await recordingService.GetRecordingByIdAsync(id, ct);
+            if (recording is null)
+                return NotFound();
+
+            await recordingService.DeleteRecordingAsync(recording, ct);
+
+            System.IO.File.Delete(recording.FilePath);
+
+            return NoContent();
+        }
     }
 }
