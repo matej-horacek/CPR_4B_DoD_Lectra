@@ -1,4 +1,4 @@
-import RecordingStatus from '@/enum/RecordingStatus';
+import TranscriptionStatus from '@/enum/RecordingStatus';
 import { Database } from '@/models/DB/Database';
 import { createRecordingName, saveRecording } from '@/utils/StoreFile';
 import {
@@ -82,7 +82,7 @@ export class RecordingService {
             console.log(path)
             console.log(length)
         //     try{
-                this.db.createRecording(createRecordingName(), null, RecordingStatus.NotProcessed, path, length, false)
+                this.db.createRecording(createRecordingName(), null, path, length, false)
         //     }catch{
         //         throw new Error("Failed to store the recording in the database")
         //     }

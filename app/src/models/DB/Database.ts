@@ -1,4 +1,4 @@
-import RecordingStatus from '@/enum/RecordingStatus';
+import TranscriptionStatus from '@/enum/RecordingStatus';
 import * as SQLite from 'expo-sqlite';
 import { Group } from '../Group';
 import { Transcription } from '../Transcription';
@@ -43,7 +43,6 @@ export class Database{
                 id INTEGER PRIMARY KEY,
                 recording_name TEXT,
                 file_path TEXT,
-                status TEXT,
                 length INTEGER,
                 group_id INTEGER,
                 categorized INTEGER,
@@ -57,6 +56,7 @@ export class Database{
                 id INTEGER PRIMARY KEY,
                 transcription_name TEXT,
                 file_path TEXT,
+                status TEXT,
                 recording_id INTEGER,
                 FOREIGN KEY (recording_id) REFERENCES recordings(id)
                     ON DELETE CASCADE
@@ -83,8 +83,7 @@ export class Database{
             SELECT
                 r.id as "recordingId",
                 r.recording_name as "recordingName", 
-                r.file_path as "recordingPath", 
-                r.status as "recordingStatus", 
+                r.file_path as "recordingPath",
                 r.length as "recordingLength"
             FROM recordings r
             WHERE r.categorized = 0
@@ -92,7 +91,7 @@ export class Database{
 
         const recordings = []
         for(const recording of uncategorizedRecordings){
-            recordings.push(new Recording(recording.recordingLength, recording.recordingName, recording.recordingStatus, false, recording.recordingPath))
+            recordings.push(new Recording(recording.recordingLength, recording.recordingName, false, recording.recordingPath))
         }
 
         return recordings
@@ -108,9 +107,11 @@ export class Database{
                 r.length as "recordingLength",
                 r.group_id as "groupId"
                 
+                
                 t.id as "transcriptionId",
                 t.transcription_name as "transcriptionName", 
                 t.file_path as "transcriptionPath"
+                t.status as "transcriptionStatus"
             FROM recordings r
             LEFT JOIN transcriptions t
             ON (r.id = t.recording_id)
@@ -147,13 +148,13 @@ export class Database{
 
         for(const capturePair of capturePairs){
 
-            let status = RecordingStatus.Unknown
-            if(Object.values(RecordingStatus).map(x=>x.toString()).includes(capturePair.recordingStatus)){
-                status = ((capturePair.recordingStatus as unknown) as RecordingStatus)
+            let status = TranscriptionStatus.Unknown
+            if(Object.values(TranscriptionStatus).map(x=>x.toString()).includes(capturePair.transcriptionStatus)){
+                status = ((capturePair.transcriptionStatus as unknown) as TranscriptionStatus)
             }
 
-            const transcription = new Transcription(capturePair.transcriptionId, capturePair.transcriptionName, capturePair.transcriptionPath, capturePair.recordingId)
-            const recording = new Recording(capturePair.recordingLength, capturePair.recordingName, status, true, capturePair.recordingPath)
+            const transcription = new Transcription(capturePair.transcriptionId, capturePair.transcriptionName, capturePair.transcriptionPath, status, capturePair.recordingId)
+            const recording = new Recording(capturePair.recordingLength, capturePair.recordingName, true, capturePair.recordingPath)
             const pair : CapturePair = {recording: recording, transcription: transcription}
 
 
@@ -248,16 +249,15 @@ export class Database{
     
 
     async createRecording(recording : Recording, group : Group | null) : Promise<void>
-    async createRecording(recordingName : string, groupId : number | null, status: RecordingStatus, filePath : string, length: number, categorized: boolean) : Promise<void>
-    async createRecording(_1 : string | Recording, _2 : number | Group | null, _3?: RecordingStatus, _4?: string, _5? : number, _6?: boolean) : Promise<void> {
+    async createRecording(recordingName : string, groupId : number | null, filePath : string, length: number, categorized: boolean) : Promise<void>
+    async createRecording(_1 : string | Recording, _2 : number | Group | null, _3?: string, _4? : number, _5?: boolean) : Promise<void> {
         
         
-        let filePath = _1 instanceof Recording ? _1.filePath : _4
+        let filePath = _1 instanceof Recording ? _1.filePath : _3
         let recordingName = _1 instanceof Recording ? _1.recordingName : _1
-        let status = _1 instanceof Recording ? _1.status : _3
-        let length = _1 instanceof Recording ? _1.length : _5
+        let length = _1 instanceof Recording ? _1.length : _4
         let groupId = _2 instanceof Group ? _2.id : _2
-        let categorized = _1 instanceof Recording ? _1.categorized : _6
+        let categorized = _1 instanceof Recording ? _1.categorized : _5
         
 
         if(await this.hasRecording(recordingName, groupId)){
@@ -267,15 +267,14 @@ export class Database{
 
 
         const q = await this.db.prepareAsync(`
-            INSERT INTO recordings (recording_name, file_path, status, length, group_id, categorized)
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+            INSERT INTO recordings (recording_name, file_path, length, group_id, categorized)
+            VALUES (?1, ?2, ?3, ?4, ?5)
         `);
 
         // try {
         await q.executeAsync([
             recordingName,
             filePath ?? null,
-            (status ?? RecordingStatus.Unknown).toString(),
             length ?? null,
             groupId ?? null,
             categorized ? 1 : 0,
@@ -304,5 +303,27 @@ export class Database{
         `)
 
         await q.executeAsync(name, color??"NULL", parentId)
+    }
+
+
+    async createTranscription(name : string, path : string, status: TranscriptionStatus, recordingId : number) : Promise<void>
+    async createTranscription(transcription: Transcription, recording : Recording) : Promise<void>
+    async createTranscription(transcription: Transcription) : Promise<void>
+
+    async createTranscription(_1: string | Transcription, _2? : string | Recording, _3? : TranscriptionStatus, _4? : number) : Promise<void>{
+        let name = _1 instanceof Transcription ? _1.name : _1
+        let path = _1 instanceof Transcription ? _1.path : (_2 instanceof Recording ? _2.filePath : _2)
+        let status = _1 instanceof Transcription ? _1.status : _3
+        let recordingId = _1 instanceof Transcription ? _1.recordingId : (_2 instanceof Recording ? _2.id : _4)
+
+        if(name || path == null || status ==  null || recordingId == null)
+            throw ("Not valid implementation usage")
+        
+        const q = await this.db.prepareAsync(`
+            INSERT INTO transcriptions (name, path, status, recording_id) 
+            VALUES (?1, ?2, ?3, ?4)
+        `)
+
+        await q.executeAsync(name, path, status, recordingId.toString())
     }
 }

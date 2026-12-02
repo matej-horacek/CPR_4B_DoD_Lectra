@@ -1,4 +1,4 @@
-enum RecordingStatus{
+enum TranscriptionStatus{
     Ready = 'Ready',
     Processing = 'Processing',
     NotProcessed = 'NotProcessed',
@@ -6,4 +6,4 @@ enum RecordingStatus{
     Unknown = 'Unknown',
 }
 
-export default RecordingStatus;
+export default TranscriptionStatus;

@@ -12,6 +12,7 @@ import { AudioPlayer } from './components/shared/AudioPlayer';
 import { SQLiteProvider } from 'expo-sqlite';
 import Lectra from './Lectra';
 import { Database} from './models/DB/Database';
+import "@/assets/css/main.css"
 
 
 
