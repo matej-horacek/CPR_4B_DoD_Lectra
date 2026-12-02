@@ -1,119 +1,45 @@
-import { Alert, Button, Platform, StyleSheet, Text, View } from 'react-native';
-import { useEffect, useState } from 'react';
-import {
-  useAudioRecorder,
-  AudioModule,
-  RecordingPresets,
-  setAudioModeAsync,
-  useAudioRecorderState,
-  useAudioPlayer
-} from 'expo-audio';
-import { AudioPlayer } from './AudioPlayer';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Suspense, useState } from 'react';
+import { SQLiteProvider } from 'expo-sqlite';
+import Lectra from './Lectra';
+import { Database } from './models/DB/Database';
+import { Folders, type Folder } from './components/Folders';
+import { Header } from './components/Header';
 
-
+// Sample content for the folder preview; replace with saved folders.
+const previewFolders: Folder[] = [
+  { id: 'interviews', name: 'Interviews', fileCount: 14, duration: '6.2 hrs', color: '#c4bdff', iconBackground: '#252338' },
+  { id: 'standups', name: 'Weekly Standups', fileCount: 8, duration: '2.4 hrs', color: '#f5be37', iconBackground: '#302a1d' },
+  { id: 'clients', name: 'Client Calls', fileCount: 4, duration: '3.1 hrs', color: '#23d6af', iconBackground: '#19302e' },
+  { id: 'notes', name: 'Quick Notes', fileCount: 12, duration: '45 mins', color: '#d4adff', iconBackground: '#2c2239' },
+];
 
 export default function App() {
-  const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
-  const [audioUri, setAudioUri] = useState<string | null>(null);
-  const [recordingStatus, setRecordingStatus] = useState<boolean>(false);
-
-  const recording = audioRecorder.getStatus().isRecording;
-
-  useEffect(() => {
-    return () => {
-    //   if (recording) {
-        audioRecorder.stop();
-        setRecordingStatus(false)
-    //   }
-    };
-  }, []);
-
-
-  const record = async () => {
-
-    let status = await AudioModule.getRecordingPermissionsAsync();
-    if(!status.granted){
-        status = await AudioModule.requestRecordingPermissionsAsync();
-    }
-
-    if(status.granted){
-        await setAudioModeAsync({
-            playsInSilentMode: true,
-            allowsRecording: true,
-            allowsBackgroundRecording: true,
-        });
-        await audioRecorder.prepareToRecordAsync();
-        await audioRecorder.record();
-
-        setRecordingStatus(true);
-    }else{
-        Alert.alert('Permission to access microphone was denied');
-    }
-
-    
-  };
-
-  const stopRecording = async () => {
-    // The recording will be available on `audioRecorder.uri`.
-    await audioRecorder.stop();
-
-    setAudioUri(audioRecorder.uri);
-    setRecordingStatus(false)
-  };
-
-  useEffect(() => {
-    (async () => {
-      const status = await AudioModule.requestRecordingPermissionsAsync();
-      if (!status.granted) {
-        Alert.alert('Permission to access microphone was denied');
-      }
-
-      setAudioModeAsync({
-        playsInSilentMode: true,
-        allowsRecording: true,
-        allowsBackgroundRecording: true,
-      });
-    })();
-  }, []);
-
-
-
-    
+  const [database, setDatabase] = useState<Database>();
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.status}>Status: {recording ? "Recording":"ready for recording"}</Text>
-      <Button
-        title={recordingStatus ? 'Stop Recording' : 'Start Recording'}
-        onPress={recordingStatus ? stopRecording : record}
-      />
-      {audioUri && (
-        <Text style={styles.uriText}>
-          {audioUri}
-        </Text>
-      )}
-
-      <AudioPlayer recordingUri={audioUri} />
-    </View>
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      <Header />
+      <Folders folders={previewFolders} />
+      <View style={styles.recorder}>
+        <Suspense fallback={<Text>Loading database...</Text>}>
+          <SQLiteProvider databaseName="lectra.db" onInit={async (db) => {
+            const initializedDatabase = new Database(db);
+            await initializedDatabase.initialize();
+            setDatabase(initializedDatabase);
+          }}>
+            {database == null
+              ? <Text>Loading database...</Text>
+              : <Lectra database={database} />}
+          </SQLiteProvider>
+        </Suspense>
+      </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 20,
-  },
-  status: {
-    fontSize: 18,
-    marginBottom: 20,
-  },
-  uriText: {
-    marginTop: 20,
-    fontSize: 18,
-    color: 'gray',
-    textAlign: 'center',
-    userSelect: 'all'
-  },
+  screen: { flex: 1, backgroundColor: '#111215' },
+  content: { paddingTop: 48, paddingBottom: 32 },
+  recorder: { marginTop: 24, marginHorizontal: 16, padding: 16, borderRadius: 12, backgroundColor: '#ffffff' },
 });
