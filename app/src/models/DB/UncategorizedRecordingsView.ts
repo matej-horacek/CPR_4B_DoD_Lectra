@@ -1,9 +1,8 @@
-import RecordingStatus from "@/enum/RecordingStatus"
+import TranscriptionStatus from "@/enum/RecordingStatus"
 
 export type UncategorizedRecordingsView = {
     recordingId : number,
     recordingName : string,
     recordingPath : string,
-    recordingStatus : RecordingStatus,
     recordingLength : number
 }

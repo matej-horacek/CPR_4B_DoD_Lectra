@@ -1,4 +1,5 @@
 // Learn more https://docs.expo.io/guides/customizing-metro
+const { withNativeWind } = require('nativewind/metro');
 const { getDefaultConfig } = require('expo/metro-config');
 
 /** @type {import('expo/metro-config').MetroConfig} */
@@ -15,6 +16,10 @@ config.server.enhanceMiddleware = (middleware) => {
     middleware(req, res, next);
   };
 };
+
+
  
-module.exports = config;
-module.exports = config;
+ 
+module.exports = withNativeWind(config, {
+  input: './assets/css/main.css',
+});
