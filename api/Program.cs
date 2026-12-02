@@ -33,7 +33,7 @@ builder.Services.AddHttpClient<IWhisperClient, WhisperClient>((sp, client) =>
     }
     client.BaseAddress = new Uri(whisperUrl);
     // Transcriptions of full lectures can take several minutes
-    client.Timeout = TimeSpan.FromMinutes(10);
+    client.Timeout = TimeSpan.FromMinutes(30);
 });
 
 builder.Services.AddControllers();

@@ -44,6 +44,8 @@ namespace api.Controllers
         }
 
         [HttpPost("upload")]
+        [RequestSizeLimit(100 * 1024 * 1024)] // 100 MB
+        [RequestFormLimits(MultipartBodyLengthLimit = 100 * 1024 * 1024)]
         public async Task<IActionResult> Upload(
             IFormFile file,
             [FromQuery] bool transcribe = false,
