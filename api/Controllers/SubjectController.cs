@@ -1,10 +1,11 @@
 ﻿using api.Models;
 using api.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace api.Controllers
 {
-    [ApiController, Route("subjects")]
+    [ApiController, Route("subjects"), Authorize]
     public class SubjectController(SubjectService subjectService) : Controller
     {
         [HttpGet]
@@ -27,6 +28,13 @@ namespace api.Controllers
         {
             var updatedSubject = await subjectService.RenameSubjectAsync(id, request.NewName, ct);
             return Ok(updatedSubject.Dto());
+        }
+
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> Delete(int id, CancellationToken ct)
+        {
+            await subjectService.DeleteSubjectAsync(id, ct);
+            return NoContent();
         }
     }
 }

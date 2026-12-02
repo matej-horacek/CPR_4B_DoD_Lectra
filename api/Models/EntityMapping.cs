@@ -17,6 +17,16 @@ public static class EntityMapping
         );
     }
     
+    public static UserDTO Dto(this User user)
+    {
+        return new UserDTO(
+            user.Id,
+            user.Email ?? string.Empty,
+            user.Role,
+            user.CreatedAt
+        );
+    }
+
     public static SubjectDTO Dto(this Subject subject)
     {
         return new SubjectDTO(
