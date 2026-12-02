@@ -1,10 +1,11 @@
 ﻿using api.Models;
 using api.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace api.Controllers
 {
-    [ApiController, Route("recordings")]
+    [ApiController, Route("recordings"), Authorize]
     public class RecordingController(RecordingService recordingService) : Controller
     {
         [HttpPost]
@@ -38,7 +39,7 @@ namespace api.Controllers
 
                 RecordingDTO recording = await recordingService.SaveRecordingAsync(
                     filePath,
-                    request.UserId,
+                    User.GetUserId(),
                     request.SubjectId,
                     request.Title,
                     ct
@@ -60,7 +61,7 @@ namespace api.Controllers
             (await recordingService.GetRecordingsAsync(ct)).Select(r => r.Dto());
 
         [HttpPatch]
-        [Route("{id:int}/patchtitle")]
+        [Route("{id:int}/title")]
         public async Task<IActionResult> PatchTitle(
             [FromRoute] int id,
             [FromBody] string newTitle,
@@ -78,7 +79,7 @@ namespace api.Controllers
         }
 
         [HttpPatch]
-        [Route("{id:int}/patchsubject")]
+        [Route("{id:int}/subject")]
         public async Task<IActionResult> PatchSubject(
             [FromRoute] int id,
             [FromBody] int newSubjectId,

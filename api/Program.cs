@@ -1,7 +1,12 @@
+using System.Text;
 using api.Data;
 using api.Data.Entities;
 using api.Services;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
 using Npgsql;
 using Scalar.AspNetCore;
 
@@ -19,14 +24,68 @@ var connectionString = new NpgsqlConnectionStringBuilder
 
 builder.Services.AddScoped<RecordingService>();
 builder.Services.AddScoped<SubjectService>();
+builder.Services.AddScoped<AuthService>();
 
 builder.Services.AddDbContext<AppDbContext>(o => o
     .UseNpgsql(connectionString)
     .UseSnakeCaseNamingConvention());
-builder.Services.AddIdentityCore<User>()
+builder.Services.AddIdentityCore<User>(o =>
+        {
+            o.User.RequireUniqueEmail = true;
+            o.Password.RequireNonAlphanumeric = false;
+            o.Password.RequireUppercase = false;
+            o.Password.RequireLowercase = false;
+            o.Password.RequireDigit = false;
+        }
+    )
     .AddEntityFrameworkStores<AppDbContext>();
+
+var jwtSecret = cfg["JWT_SECRET"] ?? throw new ArgumentException("JWT_SECRET not found");
+if (Encoding.UTF8.GetByteCount(jwtSecret) < 32)
+    throw new ArgumentException("JWT_SECRET must be at least 32 bytes long");
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(o =>
+    {
+        o.MapInboundClaims = false;
+        o.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = cfg["JWT_ISSUER"] ?? throw new ArgumentException("JWT_ISSUER not found"),
+            ValidateAudience = true,
+            ValidAudience = cfg["JWT_AUDIENCE"] ?? throw new ArgumentException("JWT_AUDIENCE not found"),
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret)),
+            ClockSkew = TimeSpan.FromMinutes(1),
+            NameClaimType = JwtRegisteredClaimNames.Sub,
+            RoleClaimType = "role",
+        };
+    });
+builder.Services.AddAuthorization();
+
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ServiceExceptionHandler>();
+
 builder.Services.AddControllers();
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(o => o.AddDocumentTransformer((doc, _, _) =>
+{
+    doc.Components ??= new OpenApiComponents();
+    doc.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+    doc.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+    };
+    doc.Security ??= [];
+    doc.Security.Add(new OpenApiSecurityRequirement
+    {
+        [new OpenApiSecuritySchemeReference("Bearer", doc)] = [],
+    });
+    return Task.CompletedTask;
+}));
 
 var app = builder.Build();
 
@@ -40,6 +99,11 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
     app.MapScalarApiReference();
 }
+
+app.UseExceptionHandler();
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapGet("/health", () => Results.Ok());   // Docker healthcheck
 app.MapControllers();

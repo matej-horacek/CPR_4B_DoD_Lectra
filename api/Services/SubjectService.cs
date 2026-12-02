@@ -46,4 +46,13 @@ public class SubjectService(AppDbContext db)
 
         return subject;
     }
+
+    public async Task DeleteSubjectAsync(int id, CancellationToken ct)
+    {
+        var subject = await GetSubjectByIdAsync(id, ct);
+        
+        db.Subjects.Remove(subject);
+        
+        await db.SaveChangesAsync(ct);
+    }
 }

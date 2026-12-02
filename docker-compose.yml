@@ -18,6 +18,10 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: ${POSTGRES_DB:-lectora}
+      JWT_ISSUER: ${JWT_ISSUER:-lectora-api}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-lectora-app}
+      JWT_SECRET: ${JWT_SECRET:-dev-only-insecure-jwt-signing-key-change-me-0123456789}
+      JWT_EXPIRES_MINUTES: ${JWT_EXPIRES_MINUTES:-60}
     depends_on:
       postgres:
         condition: service_healthy
