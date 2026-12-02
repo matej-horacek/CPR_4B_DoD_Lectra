@@ -25,6 +25,8 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.KnownNetworks.Clear();
     options.KnownProxies.Clear();
 });
+builder.Services.AddScoped<RecordingService>();
+builder.Services.AddScoped<SubjectService>();
 
 builder.Services.AddDbContext<AppDbContext>(o => o
     .UseNpgsql(connectionString)
@@ -41,8 +43,8 @@ builder.Services.AddHttpClient<IWhisperClient, WhisperClient>((sp, client) =>
         whisperUrl += "/";
     }
     client.BaseAddress = new Uri(whisperUrl);
-    // Transcriptions of full lectures can take several minutes
-    client.Timeout = TimeSpan.FromMinutes(30);
+    // /transcribe returns 202 immediately; timeout only covers audio upload transfer
+    client.Timeout = TimeSpan.FromMinutes(5);
 });
 
 builder.Services.AddControllers();
@@ -54,7 +56,10 @@ app.UseForwardedHeaders();
 
 using (var scope = app.Services.CreateScope())
 {
-    scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    db.Database.Migrate();
+    if(db.Users.Count() == 0)
+        db.Users.Add(new() { Id = 1});
 }
 
 if (app.Environment.IsDevelopment())

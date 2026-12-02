@@ -20,6 +20,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: ${POSTGRES_DB:-lectora}
       WHISPER_URL: http://lectora-whisper:8000
+      API_CALLBACK_BASE_URL: http://lectora-api:8080
     depends_on:
       postgres:
         condition: service_healthy

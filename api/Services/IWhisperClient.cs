@@ -8,10 +8,19 @@ public record WhisperSegment(
     [property: JsonPropertyName("text")] string Text
 );
 
-public record WhisperTranscriptionResponse(
-    [property: JsonPropertyName("text")] string Text,
-    [property: JsonPropertyName("language")] string Language,
-    [property: JsonPropertyName("model")] string Model,
+public record WhisperJobAcceptedResponse(
+    [property: JsonPropertyName("job_id")] string JobId,
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("filename")] string Filename
+);
+
+public record WhisperCallbackPayload(
+    [property: JsonPropertyName("job_id")] string? JobId,
+    [property: JsonPropertyName("status")] string? Status,
+    [property: JsonPropertyName("error")] string? Error,
+    [property: JsonPropertyName("text")] string? Text,
+    [property: JsonPropertyName("language")] string? Language,
+    [property: JsonPropertyName("model")] string? Model,
     [property: JsonPropertyName("audio_seconds")] double AudioSeconds,
     [property: JsonPropertyName("elapsed_seconds")] double ElapsedSeconds,
     [property: JsonPropertyName("segments")] List<WhisperSegment>? Segments
@@ -30,17 +39,11 @@ public class WhisperException : Exception
 
 public interface IWhisperClient
 {
-    Task<WhisperTranscriptionResponse> TranscribeAudioAsync(
+    Task<WhisperJobAcceptedResponse> EnqueueTranscriptionAsync(
         Stream audioStream,
         string fileName,
-        string? language = null,
-        string? model = null,
-        CancellationToken ct = default
-    );
-
-    Task<string> TranscribeAudioAsTextAsync(
-        Stream audioStream,
-        string fileName,
+        string callbackUrl,
+        int? jobId = null,
         string? language = null,
         string? model = null,
         CancellationToken ct = default
