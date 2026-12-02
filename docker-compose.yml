@@ -1,10 +1,12 @@
-services:
+services:  
   api:
     container_name: lectora-api
     image: cpr-api:dev
     build:
       context: ./api
       dockerfile: Dockerfile.dev
+    ports:
+      - "${API_PORT:-5125}:8080"
     volumes:
       - ./api:/src
       - /src/bin
@@ -25,7 +27,6 @@ services:
         condition: service_started
     networks:
       - lectora-db
-      - proxy-public
 
   whisper:
     container_name: lectora-whisper
@@ -34,6 +35,8 @@ services:
       context: ./whisper
       dockerfile: Dockerfile
     restart: unless-stopped
+    ports:
+      - "${WHISPER_PORT:-8000}:8000"
     volumes:
       - ./whisper/models:/models
     environment:
@@ -54,13 +57,14 @@ services:
     container_name: lectora-postgres
     image: postgres:17
     restart: unless-stopped
-    user: 8903:8903
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: ${POSTGRES_DB:-lectora}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - ./.postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
@@ -69,9 +73,9 @@ services:
     networks:
       - lectora-db
 
+volumes:
+  postgres_data:
+
 networks:
   lectora-db:
     driver: bridge
-  proxy-public:
-    external: true
-
