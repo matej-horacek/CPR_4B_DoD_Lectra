@@ -2,7 +2,6 @@
 
 import { AudioPlayer } from "@/components/shared/AudioPlayer";
 import { StyledButton } from "@/components/shared/StyledButton";
-import { Database } from "@/models/DB/Database";
 import { Recording } from "@/models/Recording";
 import { RecordingService } from "@/services/RecordingService";
 import {
@@ -13,12 +12,11 @@ import {
 } from "expo-audio";
 import { Fragment, useEffect, useState } from "react";
 import { Alert, Button, StyleSheet, Text, View } from "react-native";
+import { useDatabase } from "../../hooks/useDatabase";
 
-interface RecordingsProps {
-  database: Database;
-}
+export const RecordingPage = () => {
+  const database = useDatabase();
 
-export const RecordingPage = ({database}: RecordingsProps) => {
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const [audioTrack, setAudioTrack] = useState<{
     fileName: string;

@@ -1,7 +1,7 @@
 {
   "name": "app",
   "version": "1.0.0",
-  "main": "./index.tsx",
+  "main": "expo-router/entry",
   "dependencies": {
     "@expo/ui": "~58.0.29",
     "@expo/vector-icons": "^15.1.1",

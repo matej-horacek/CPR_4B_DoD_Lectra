@@ -7,7 +7,7 @@ interface LectraProps {
 }
 
 const Lectra = ({database}: LectraProps) => {
-  return <RecordingPage database={database}></RecordingPage>;
+  return <RecordingPage></RecordingPage>;
 };
 
 export default Lectra;
