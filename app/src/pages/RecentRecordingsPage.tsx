@@ -93,11 +93,7 @@ export const RecentRecordingsPage = ({recordings}: RecentsSectionProps) => {
     [recordings],
   );
   return (
-    <ScrollView
-      className="flex-1"
-      nestedScrollEnabled
-      contentContainerStyle={{padding: 16, paddingTop: 64, paddingBottom: 96}}
-    >
+    <ScrollView className="flex p-4 pt-16 pb-24" nestedScrollEnabled>
       <View className="gap-5">
         {groupedRecordings.map((group) => (
           <RecentRecordingBundle

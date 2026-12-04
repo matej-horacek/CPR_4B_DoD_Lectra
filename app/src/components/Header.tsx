@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from "react-native";
 
 interface HeaderProps {
   title?: string;
@@ -6,34 +6,84 @@ interface HeaderProps {
 }
 
 /** Visual header preview; search, filters, and avatar have no actions yet. */
-export function Header({ title = 'VoiceFlow', avatarInitial = 'A' }: HeaderProps) {
+const waveHeightClasses = [
+  "h-[6px]",
+  "h-3",
+  "h-[17px]",
+  "h-[10px]",
+  "h-[5px]",
+];
+const filterKnobPositionClasses = [
+  "left-[3px]",
+  "left-2",
+  "left-[5px]",
+];
+
+export function Header({
+  title = "VoiceFlow",
+  avatarInitial = "A",
+}: HeaderProps) {
   return (
-    <View style={styles.header}>
-      <View style={styles.topBar}>
-        <View style={styles.brand}>
-          <View style={styles.logo} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            {[6, 12, 17, 10, 5].map((height, index) => (
-              <View key={index} style={[styles.waveBar, { height }]} />
+    <View className="mb-3 w-full max-w-[440px] self-center bg-[#111215]">
+      <View className="h-[66px] flex-row items-center justify-between border-b border-[#222329] px-3">
+        <View className="flex-row shrink items-center gap-[11px]">
+          <View
+            className="h-[31px] w-[31px] flex-row items-center justify-center gap-[1.5px] rounded-[10px] border border-[#333052] bg-[#202031]"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            {waveHeightClasses.map((heightClass, index) => (
+              <View
+                key={index}
+                className={`w-[1.5px] rounded-[1px] bg-[#b8b3ff] ${heightClass}`}
+              />
             ))}
           </View>
-          <Text accessibilityRole="header" style={styles.title}>{title}</Text>
+          <Text
+            accessibilityRole="header"
+            className="shrink text-[15px] font-semibold text-[#f5f5f7]"
+          >
+            {title}
+          </Text>
         </View>
-        <View accessibilityLabel={`Profile ${avatarInitial}`} style={styles.avatar}>
-          <Text style={styles.avatarText}>{avatarInitial}</Text>
+        <View
+          accessibilityLabel={`Profile ${avatarInitial}`}
+          className="ml-3 h-[31px] w-[31px] items-center justify-center rounded-full border border-[#393a40] bg-[#25262c]"
+        >
+          <Text className="text-[13px] font-medium text-[#f2f2f5]">
+            {avatarInitial}
+          </Text>
         </View>
       </View>
 
-      <View style={styles.searchArea}>
-        <View style={styles.searchBar}>
-          <View style={styles.searchIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <View style={styles.searchCircle} />
-            <View style={styles.searchHandle} />
+      <View className="px-[11px] pt-4 pb-2">
+        <View className="h-11 flex-row items-center gap-[11px] rounded-[9px] border border-[#292a32] bg-[#1a1b21] px-[13px]">
+          <View
+            className="relative h-4 w-[15px]"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            <View className="h-[11px] w-[11px] rounded-[6px] border-[1.7px] border-[#9393a6]" />
+            <View className="absolute top-[11px] left-2 h-[1.7px] w-[7px] rotate-45 rounded-[1px] bg-[#9393a6]" />
           </View>
-          <Text numberOfLines={1} style={styles.placeholder}>Search transcripts, speakers, tags...</Text>
-          <View style={styles.filters} accessibilityLabel="Filters">
-            {[3, 8, 5].map((left, index) => (
-              <View key={index} style={styles.filterLine}>
-                <View style={[styles.filterKnob, { left }]} />
+          <Text
+            numberOfLines={1}
+            className="flex-1 text-[13px] text-[#6f707e]"
+          >
+            Search transcripts, speakers, tags...
+          </Text>
+          <View
+            className="h-4 w-[15px] justify-center gap-1"
+            accessibilityLabel="Filters"
+          >
+            {filterKnobPositionClasses.map((positionClass, index) => (
+              <View
+                key={index}
+                className="relative h-[1.3px] w-[14px] bg-[#9393a6]"
+              >
+                <View
+                  className={`absolute -top-0.5 h-[5px] w-[2px] rounded-[1px] bg-[#9393a6] ${positionClass}`}
+                />
               </View>
             ))}
           </View>
@@ -42,84 +92,3 @@ export function Header({ title = 'VoiceFlow', avatarInitial = 'A' }: HeaderProps
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  header: {
-    width: '100%',
-    maxWidth: 440,
-    alignSelf: 'center',
-    backgroundColor: '#111215',
-    marginBottom: 12,
-  },
-  topBar: {
-    height: 66,
-    paddingHorizontal: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderBottomWidth: 1,
-    borderBottomColor: '#222329',
-  },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 11, flexShrink: 1 },
-  logo: {
-    width: 31,
-    height: 31,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#333052',
-    backgroundColor: '#202031',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 1.5,
-  },
-  waveBar: { width: 1.5, borderRadius: 1, backgroundColor: '#b8b3ff' },
-  title: { color: '#f5f5f7', fontSize: 15, fontWeight: '600', flexShrink: 1 },
-  avatar: {
-    width: 31,
-    height: 31,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#393a40',
-    backgroundColor: '#25262c',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: 12,
-  },
-  avatarText: { color: '#f2f2f5', fontSize: 13, fontWeight: '500' },
-  searchArea: { paddingHorizontal: 11, paddingTop: 16, paddingBottom: 8 },
-  searchBar: {
-    height: 44,
-    borderWidth: 1,
-    borderColor: '#292a32',
-    borderRadius: 9,
-    backgroundColor: '#1a1b21',
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 13,
-    gap: 11,
-  },
-  searchIcon: { width: 15, height: 16 },
-  searchCircle: { width: 11, height: 11, borderWidth: 1.7, borderRadius: 6, borderColor: '#9393a6' },
-  searchHandle: {
-    position: 'absolute',
-    width: 7,
-    height: 1.7,
-    borderRadius: 1,
-    backgroundColor: '#9393a6',
-    transform: [{ rotate: '45deg' }],
-    left: 8,
-    top: 11,
-  },
-  placeholder: { flex: 1, color: '#6f707e', fontSize: 13 },
-  filters: { width: 15, height: 16, justifyContent: 'center', gap: 4 },
-  filterLine: { height: 1.3, width: 14, backgroundColor: '#9393a6' },
-  filterKnob: {
-    position: 'absolute',
-    top: -2,
-    height: 5,
-    width: 2,
-    backgroundColor: '#9393a6',
-    borderRadius: 1,
-  },
-});
