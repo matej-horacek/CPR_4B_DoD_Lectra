@@ -3,14 +3,13 @@ import { Recording } from "@/models/Recording";
 import { AntDesign } from "@expo/vector-icons";
 import { useState } from "react";
 import {
-  NativeScrollEvent,
-  NativeSyntheticEvent,
-  ScrollView,
-  Text,
-  View,
-  useWindowDimensions,
+    NativeScrollEvent,
+    NativeSyntheticEvent,
+    ScrollView,
+    Text,
+    View,
+    useWindowDimensions,
 } from "react-native";
-import { RecordingSection } from "./RecordingSection";
 
 interface RecordingNavigationFrameProps {
   recordingStatus: boolean;
@@ -23,7 +22,7 @@ export const RecordingNavigationFrame = ({
   toggleRecording,
   recordings,
 }: RecordingNavigationFrameProps) => {
-  const { height } = useWindowDimensions();
+  const {height} = useWindowDimensions();
   const [showRecents, setShowRecents] = useState(false);
 
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -33,7 +32,7 @@ export const RecordingNavigationFrame = ({
   return (
     <View
       className="relative w-full flex-1 overflow-hidden bg-[#100e18]"
-      style={{ height }}
+      style={{height}}
     >
       <ScrollView
         className="flex-1"
@@ -46,13 +45,14 @@ export const RecordingNavigationFrame = ({
         scrollEventThrottle={16}
         onScroll={handleScroll}
       >
-        <View className="w-full" style={{ height }}>
-          <RecordingSection
+        <View className="w-full" style={{height}}>
+          {/* <RecordingSection
             recordingStatus={recordingStatus}
             onToggleRecording={toggleRecording}
-          />
+          /> */}
+          <View className="bg-white"></View>
         </View>
-        <View className="w-full" style={{ height }}>
+        <View className="w-full" style={{height}}>
           <RecentsSection recordings={recordings} />
         </View>
       </ScrollView>
