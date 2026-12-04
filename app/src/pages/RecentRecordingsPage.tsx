@@ -87,7 +87,7 @@ function groupRecordings(recordings: Recording[]): RecordingGroup[] {
   }));
 }
 
-export const RecentsSection = ({ recordings }: RecentsSectionProps) => {
+export const RecentRecordingsPage = ({recordings}: RecentsSectionProps) => {
   const groupedRecordings = useMemo(
     () => groupRecordings(recordings),
     [recordings],
@@ -96,7 +96,7 @@ export const RecentsSection = ({ recordings }: RecentsSectionProps) => {
     <ScrollView
       className="flex-1"
       nestedScrollEnabled
-      contentContainerStyle={{ padding: 16, paddingTop: 64, paddingBottom: 96 }}
+      contentContainerStyle={{padding: 16, paddingTop: 64, paddingBottom: 96}}
     >
       <View className="gap-5">
         {groupedRecordings.map((group) => (
