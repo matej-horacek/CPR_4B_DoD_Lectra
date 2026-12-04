@@ -4,13 +4,13 @@ import { StatusBar } from "expo-status-bar";
 
 export { ErrorBoundary } from "expo-router";
 
-export const unstable_settings = { initialRouteName: "index" };
+export const unstable_settings = { anchor: "index" };
 
 export default function Layout() {
   return (
     <App>
       <StatusBar style="light" />
-      <Tabs screenOptions={{
+      <Tabs backBehavior="initialRoute" screenOptions={{
         headerStyle: { backgroundColor: "#111215" },
         headerTintColor: "#f5f5f7",
         headerShadowVisible: false,
