@@ -1,31 +1,40 @@
-﻿using api.Data;
-using api.Data.Entities;
+﻿using System.Text.Json;
+using api.Models;
 using api.Services;
+using Microsoft.AspNetCore.Authorization;
+using api.Data;
+using api.Data.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace api.Controllers
 {
-    [ApiController, Route("recordings")]
+    [ApiController, Route("recordings"), Authorize]
     public class RecordingController : Controller
     {
         private readonly IWhisperClient _whisperClient;
         private readonly AppDbContext _dbContext;
         private readonly IConfiguration _config;
         private readonly ILogger<RecordingController> _logger;
+        private readonly RecordingService _recordingService;
         private readonly string _recordingsDirectory;
 
         public RecordingController(
             IWhisperClient whisperClient,
             AppDbContext dbContext,
             IConfiguration config,
+            RecordingService recordingService,
             ILogger<RecordingController> logger)
         {
+           
+		     var id = Guid.CreateVersion7();
             _whisperClient = whisperClient;
             _dbContext = dbContext;
             _config = config;
+            _recordingService = recordingService;
             _logger = logger;
 
+            var directory = Path.Combine("/var/recordings");
             var configuredPath = _config["RECORDINGS_PATH"];
             if (!string.IsNullOrWhiteSpace(configuredPath))
             {
@@ -40,17 +49,17 @@ namespace api.Controllers
                 _recordingsDirectory = Path.Combine("/var", "recordings");
             }
 
+            Directory.CreateDirectory(directory);
             Directory.CreateDirectory(_recordingsDirectory);
         }
+
 
         [HttpPost("upload")]
         [RequestSizeLimit(100 * 1024 * 1024)] // 100 MB
         [RequestFormLimits(MultipartBodyLengthLimit = 100 * 1024 * 1024)]
         public async Task<IActionResult> Upload(
             IFormFile file,
-            [FromQuery] bool transcribe = false,
-            [FromQuery] string? language = null,
-            [FromQuery] string? model = null,
+            [FromForm] RecordingUploadRequest request,
             CancellationToken ct = default)
         {
             if (file == null || file.Length == 0)
@@ -66,6 +75,7 @@ namespace api.Controllers
 
             try
             {
+
                 await using (var destination = new FileStream(
                     audioFilePath,
                     FileMode.CreateNew,
@@ -77,145 +87,163 @@ namespace api.Controllers
                 {
                     await file.CopyToAsync(destination, ct);
                 }
-
+                
                 _logger.LogInformation("Audio file saved: {Path} ({Size} bytes)", audioFilePath, file.Length);
 
-                if (!transcribe)
-                {
-                    return Ok(new
-                    {
-                        id,
-                        fileName = audioFileName,
-                        size = file.Length,
-                        filePath = audioFilePath
-                    });
-                }
+                RecordingDTO recording = await _recordingService.SaveRecordingAsync(
+                    audioFileName,
+                    User.GetUserId(),
+                    request.SubjectId,
+                    request.Title,
+                    ct
+                );
 
-                // Transcribe immediately
-                try
-                {
-                    await using var readStream = System.IO.File.OpenRead(audioFilePath);
-                    var transcriptResult = await _whisperClient.TranscribeAudioAsync(
-                        readStream,
-                        file.FileName,
-                        language,
-                        model,
-                        ct
-                    );
-
-                    var textFileName = $"{id}.txt";
-                    var textFilePath = Path.Combine(_recordingsDirectory, textFileName);
-                    await System.IO.File.WriteAllTextAsync(textFilePath, transcriptResult.Text, ct);
-
-                    return Ok(new
-                    {
-                        id,
-                        fileName = audioFileName,
-                        size = file.Length,
-                        filePath = audioFilePath,
-                        transcriptPath = textFilePath,
-                        transcript = transcriptResult.Text,
-                        details = transcriptResult
-                    });
-                }
-                catch (WhisperException ex)
-                {
-                    _logger.LogError(ex, "Whisper transcription failed during upload: {Message}", ex.Message);
-                    return StatusCode(ex.StatusCode ?? StatusCodes.Status502BadGateway, new
-                    {
-                        id,
-                        fileName = audioFileName,
-                        size = file.Length,
-                        filePath = audioFilePath,
-                        error = ex.Message
-                    });
-                }
+                return Ok(recording);
             }
+            
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to upload file {FileName}", file.FileName);
-                if (System.IO.File.Exists(audioFilePath) && !transcribe)
-                {
-                    try { System.IO.File.Delete(audioFilePath); } catch { /* ignore */ }
-                }
-
                 throw;
             }
         }
 
+        [HttpGet]
+        public async Task<IEnumerable<RecordingDTO>> GetAll(CancellationToken ct) =>
+            (await _recordingService.GetRecordingsAsync(ct)).Select(r => r.Dto());
+
+        [HttpPatch]
+        [Route("{id:int}/title")]
+        public async Task<IActionResult> PatchTitle(
+            [FromRoute] int id,
+            [FromBody] string newTitle,
+            CancellationToken ct
+        )
+        {
+            var recording = await _recordingService.GetRecordingByIdAsync(id, ct);
+            if (recording is null)
+                return NotFound();
+
+            recording.Title = newTitle;
+            await _recordingService.UpdateRecordingAsync(recording, ct);
+
+            return Ok(recording.Dto());
+        }
+
+        [HttpPatch]
+        [Route("{id:int}/subject")]
+        public async Task<IActionResult> PatchSubject(
+            [FromRoute] int id,
+            [FromBody] int newSubjectId,
+            CancellationToken ct
+        )
+        {
+            var recording = await _recordingService.GetRecordingByIdAsync(id, ct);
+            if (recording is null)
+                return NotFound();
+
+            recording.SubjectId = newSubjectId;
+            await _recordingService.UpdateRecordingAsync(recording, ct);
+
+            return Ok(recording.Dto());
+        }
+
+        [HttpDelete]
+        [Route("{id:int}")]
+        public async Task<IActionResult> Delete([FromRoute] int id, CancellationToken ct)
+        {
+            var recording = await _recordingService.GetRecordingByIdAsync(id, ct);
+            if (recording is null)
+                return NotFound();
+
+            await _recordingService.DeleteRecordingAsync(recording, ct);
+
+            System.IO.File.Delete(recording.FilePath);
+
+            return NoContent();
+        }
+
+        private static readonly JsonSerializerOptions CallbackJsonOptions = new()
+        {
+            PropertyNameCaseInsensitive = true,
+            PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
+        };
+
         [HttpPost("{id}/transcribe")]
         public async Task<IActionResult> Transcribe(
-            string id,
+            int id,
             [FromQuery] string? language = null,
             [FromQuery] string? model = null,
             CancellationToken ct = default)
         {
-            var audioFile = Directory.GetFiles(_recordingsDirectory, $"{id}.*")
+            var recording = await FindRecordingAsync(id, ct);
+            if(recording == null)
+                return NotFound($"Recording with ID '{id}' doesn't exist.");
+
+            var audioFile = Directory.GetFiles(_recordingsDirectory, $"{recording.FilePath}.*")
                 .FirstOrDefault(f => !f.EndsWith(".txt") && !f.EndsWith(".json"));
+
+            if (audioFile == null && recording != null && System.IO.File.Exists(recording.FilePath))
+                audioFile = recording.FilePath;
 
             if (audioFile == null || !System.IO.File.Exists(audioFile))
                 return NotFound($"Recording with ID '{id}' was not found in storage.");
 
-            _logger.LogInformation("Starting on-demand transcription for recording {Id} ({File})", id, audioFile);
+            //var configuredBaseUrl = _config["API_CALLBACK_BASE_URL"];
+            var baseUrl = $"http://lectora-api:8080";//{Request.Scheme}://{Request.Host}";
+            /*!string.IsNullOrWhiteSpace(configuredBaseUrl)
+                ? configuredBaseUrl.TrimEnd('/')
+                : $"{Request.Scheme}://{Request.Host}";*/
+            var callbackUrl = $"{baseUrl}/recordings/{id}/transcription-callback";
+
+            _logger.LogInformation("Queueing async transcription for recording {Id} ({File}) with callback {CallbackUrl}",
+                id, audioFile, callbackUrl);
 
             try
             {
                 await using var readStream = System.IO.File.OpenRead(audioFile);
-                var transcriptResult = await _whisperClient.TranscribeAudioAsync(
+                var accepted = await _whisperClient.EnqueueTranscriptionAsync(
                     readStream,
                     Path.GetFileName(audioFile),
-                    language,
-                    model,
-                    ct
+                    callbackUrl,
+                    jobId: id,
+                    language: language,
+                    model: model,
+                    ct: ct
                 );
 
-                // Save output text file
-                var textFileName = $"{id}.txt";
-                var textFilePath = Path.Combine(_recordingsDirectory, textFileName);
-                await System.IO.File.WriteAllTextAsync(textFilePath, transcriptResult.Text, ct);
-
-                // Update database entity if present
-                if (int.TryParse(id, out var intId))
+                if (recording != null)
                 {
-                    var recording = await _dbContext.Recordings.FirstOrDefaultAsync(r => r.Id == intId, ct);
-                    if (recording != null)
+                    recording.ProcessingResults.Add(new ProcessingResult
                     {
-                        recording.NotePath = textFilePath;
-                        recording.ProcessingResults.Add(new ProcessingResult
-                        {
-                            Step = ProcessingStep.Transcription,
-                            Message = $"Completed ({transcriptResult.Language}, {transcriptResult.AudioSeconds}s audio)",
-                            CreatedAt = DateTimeOffset.UtcNow
-                        });
-                        await _dbContext.SaveChangesAsync(ct);
-                    }
+                        Step = ProcessingStep.Transcription,
+                        Message = $"Queued (job {accepted.JobId})",
+                        CreatedAt = DateTimeOffset.UtcNow
+                    });
+                    await _dbContext.SaveChangesAsync(ct);
                 }
 
-                return Ok(new
+                return Accepted(new
                 {
                     id,
-                    transcriptPath = textFilePath,
-                    transcript = transcriptResult.Text,
-                    details = transcriptResult
+                    jobId = accepted.JobId,
+                    status = accepted.Status,
+                    callbackUrl
                 });
             }
             catch (WhisperException ex)
             {
-                _logger.LogError(ex, "Whisper transcription failed for {Id}: {Message}", id, ex.Message);
+                _logger.LogError(ex, "Failed to queue Whisper transcription for {Id}: {Message}", id, ex.Message);
 
-                if (int.TryParse(id, out var intId))
+                if (recording != null)
                 {
-                    var recording = await _dbContext.Recordings.FirstOrDefaultAsync(r => r.Id == intId, ct);
-                    if (recording != null)
+                    recording.ProcessingResults.Add(new ProcessingResult
                     {
-                        recording.ProcessingResults.Add(new ProcessingResult
-                        {
-                            Step = ProcessingStep.Transcription,
-                            Message = $"Failed: {ex.Message}",
-                            CreatedAt = DateTimeOffset.UtcNow
-                        });
-                        await _dbContext.SaveChangesAsync(ct);
-                    }
+                        Step = ProcessingStep.Transcription,
+                        Message = $"Failed to queue: {ex.Message}",
+                        CreatedAt = DateTimeOffset.UtcNow
+                    });
+                    await _dbContext.SaveChangesAsync(ct);
                 }
 
                 return StatusCode(ex.StatusCode ?? StatusCodes.Status502BadGateway, new
@@ -224,6 +252,99 @@ namespace api.Controllers
                     error = ex.Message
                 });
             }
+        }
+
+        [AllowAnonymous]
+        //[Host()]
+        [HttpPost("{id}/transcription-callback")]
+        [RequestSizeLimit(50 * 1024 * 1024)]
+        public async Task<IActionResult> TranscriptionCallback(
+            int id,
+            IFormFile file,
+            [FromForm] string? status = null,
+            [FromForm] string? job_id = null,
+            CancellationToken ct = default)
+        {
+            if (file == null || file.Length == 0)
+                return BadRequest("Transcription result file is required.");
+
+            byte[] rawBytes;
+            using (var ms = new MemoryStream())
+            {
+                await file.CopyToAsync(ms, ct);
+                rawBytes = ms.ToArray();
+            }
+
+            WhisperCallbackPayload? payload;
+            try
+            {
+                payload = JsonSerializer.Deserialize<WhisperCallbackPayload>(rawBytes, CallbackJsonOptions);
+            }
+            catch (JsonException ex)
+            {
+                _logger.LogWarning(ex, "Received invalid JSON callback file for recording {Id}", id);
+                return BadRequest("Invalid JSON result file.");
+            }
+
+            if (payload == null)
+                return BadRequest("Empty transcription result file.");
+
+            var effectiveStatus = status ?? payload.Status ?? "completed";
+            var recording = await FindRecordingAsync(id, ct);
+
+            if (effectiveStatus.Equals("failed", StringComparison.OrdinalIgnoreCase))
+            {
+                var errorMsg = payload.Error ?? "Unknown transcription error.";
+                _logger.LogError("Async transcription failed for recording {Id} (job {JobId}): {Error}",
+                    id, job_id ?? payload.JobId, errorMsg);
+
+                if (recording != null)
+                {
+                    recording.ProcessingResults.Add(new ProcessingResult
+                    {
+                        Step = ProcessingStep.Transcription,
+                        Message = $"Failed: {errorMsg}",
+                        CreatedAt = DateTimeOffset.UtcNow
+                    });
+                    await _dbContext.SaveChangesAsync(ct);
+                }
+
+                return Ok(new { id, status = "failed", error = errorMsg });
+            }
+
+            var textFile = $"{id}.txt";
+            var jsonFilePath = Path.Combine(_recordingsDirectory, $"{id}.json");
+            var textFilePath = Path.Combine(_recordingsDirectory, textFile);
+
+            await System.IO.File.WriteAllBytesAsync(jsonFilePath, rawBytes, ct);
+            await System.IO.File.WriteAllTextAsync(textFilePath, payload.Text ?? string.Empty, ct);
+
+            if (recording != null)
+            {
+                recording.NotePath = textFile;
+                recording.ProcessingResults.Add(new ProcessingResult
+                {
+                    Step = ProcessingStep.Transcription,
+                    Message = $"Completed ({payload.Language}, {payload.AudioSeconds}s audio)",
+                    CreatedAt = DateTimeOffset.UtcNow
+                });
+                await _dbContext.SaveChangesAsync(ct);
+            }
+
+            _logger.LogInformation("Saved async transcription callback for recording {Id} ({Language}, {AudioSeconds}s)",
+                id, payload.Language, payload.AudioSeconds);
+
+            return Ok(new
+            {
+                id,
+                transcriptPath = textFilePath,
+                resultPath = jsonFilePath
+            });
+        }
+
+        private async Task<Recording?> FindRecordingAsync(int id, CancellationToken ct)
+        {
+            return await _dbContext.Recordings.FirstOrDefaultAsync(r => r.Id == id, ct);
         }
 
         [HttpGet("{id}/transcript")]

@@ -16,4 +16,22 @@ public static class EntityMapping
             recording.CreatedAt
         );
     }
+    
+    public static UserDTO Dto(this User user)
+    {
+        return new UserDTO(
+            user.Id,
+            user.Email ?? string.Empty,
+            user.Role,
+            user.CreatedAt
+        );
+    }
+
+    public static SubjectDTO Dto(this Subject subject)
+    {
+        return new SubjectDTO(
+            subject.Id,
+            subject.Name
+        );
+    }
 }
