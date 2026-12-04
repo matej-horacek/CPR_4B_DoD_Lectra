@@ -2,7 +2,6 @@
 
 import { AudioPlayer } from "@/components/shared/AudioPlayer";
 import { StyledButton } from "@/components/shared/StyledButton";
-import { Database } from "@/models/DB/Database";
 import { Recording } from "@/models/Recording";
 import { RecordingService } from "@/services/RecordingService";
 import {
@@ -12,13 +11,12 @@ import {
     useAudioRecorder,
 } from "expo-audio";
 import { Fragment, useEffect, useState } from "react";
-import { Alert, Button, StyleSheet, Text, View } from "react-native";
+import { Alert, Button, Text, View } from "react-native";
+import { useDatabase } from "../../hooks/useDatabase";
 
-interface RecordingsProps {
-  database: Database;
-}
+export const RecordingPage = () => {
+  const database = useDatabase();
 
-export const RecordingPage = ({database}: RecordingsProps) => {
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const [audioTrack, setAudioTrack] = useState<{
     fileName: string;
@@ -86,11 +84,9 @@ export const RecordingPage = ({database}: RecordingsProps) => {
     };
   }, [recordingStatus, database]);
 
-  const updatePlayer = (name: string, fileName: string) => {};
-
   return (
-    <View style={styles.container}>
-      <Text style={styles.status}>
+    <View className="flex items-center justify-center p-5">
+      <Text className="mb-5 text-lg">
         Status: {recordingStatus ? "Recording" : "ready for recording"}
       </Text>
       <Button
@@ -103,7 +99,11 @@ export const RecordingPage = ({database}: RecordingsProps) => {
           }
         }}
       />
-      {audioTrack && <Text style={styles.uriText}>{audioTrack.name}</Text>}
+      {audioTrack && (
+        <Text className="mt-5 text-lg color-slate-500 text-center select-all">
+          {audioTrack.name}
+        </Text>
+      )}
 
       {audioTrack == null ?
         <View className="bg-amber-400">
@@ -177,22 +177,3 @@ export const RecordingPage = ({database}: RecordingsProps) => {
     </View>
   );
 };
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 20,
-  },
-  status: {
-    fontSize: 18,
-    marginBottom: 20,
-  },
-  uriText: {
-    marginTop: 20,
-    fontSize: 18,
-    color: "gray",
-    textAlign: "center",
-    userSelect: "all",
-  },
-});
