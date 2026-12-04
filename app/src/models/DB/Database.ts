@@ -46,7 +46,7 @@ export class Database{
                 length INTEGER,
                 group_id INTEGER,
                 categorized INTEGER,
-                CONSTRAINT c_status CHECK (status IN ('Error', 'NotProcessed', 'Processing', 'Ready', 'Unknown')),
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (group_id) REFERENCES groups(id)
                     ON DELETE CASCADE
                     ON UPDATE CASCADE
@@ -63,6 +63,18 @@ export class Database{
                     ON UPDATE CASCADE
             );
         `);
+
+        const recordingColumns = await this.db.getAllAsync<{ name: string }>(
+            `PRAGMA table_info(recordings)`,
+        );
+        if (!recordingColumns.some((column) => column.name === "created_at")) {
+            await this.db.execAsync(
+                `ALTER TABLE recordings ADD COLUMN created_at TEXT`,
+            );
+            await this.db.execAsync(
+                `UPDATE recordings SET created_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE created_at IS NULL`,
+            );
+        }
     }
 
     lifeCheck() {
@@ -84,14 +96,22 @@ export class Database{
                 r.id as "recordingId",
                 r.recording_name as "recordingName", 
                 r.file_path as "recordingPath",
-                r.length as "recordingLength"
+                r.length as "recordingLength",
+                r.created_at as "recordingCreated"
             FROM recordings r
             WHERE r.categorized = 0
         `)
-
         const recordings = []
         for(const recording of uncategorizedRecordings){
-            recordings.push(new Recording(recording.recordingLength, recording.recordingName, false, recording.recordingPath))
+            const result = new Recording(
+                recording.recordingLength,
+                recording.recordingName,
+                false,
+                new Date(recording.recordingCreated),
+                recording.recordingPath,
+            );
+            result.id = recording.recordingId;
+            recordings.push(result);
         }
 
         return recordings
@@ -103,14 +123,12 @@ export class Database{
                 r.id as "recordingId",
                 r.recording_name as "recordingName", 
                 r.file_path as "recordingPath", 
-                r.status as "recordingStatus", 
                 r.length as "recordingLength",
-                r.group_id as "groupId"
-                
-                
+                r.created_at as "recordingCreated",
+                r.group_id as "groupId",
                 t.id as "transcriptionId",
                 t.transcription_name as "transcriptionName", 
-                t.file_path as "transcriptionPath"
+                t.file_path as "transcriptionPath",
                 t.status as "transcriptionStatus"
             FROM recordings r
             LEFT JOIN transcriptions t
@@ -154,7 +172,14 @@ export class Database{
             }
 
             const transcription = new Transcription(capturePair.transcriptionId, capturePair.transcriptionName, capturePair.transcriptionPath, status, capturePair.recordingId)
-            const recording = new Recording(capturePair.recordingLength, capturePair.recordingName, true, capturePair.recordingPath)
+            const recording = new Recording(
+                capturePair.recordingLength,
+                capturePair.recordingName,
+                true,
+                new Date(capturePair.recordingCreated),
+                capturePair.recordingPath,
+            );
+            recording.id = capturePair.recordingId;
             const pair : CapturePair = {recording: recording, transcription: transcription}
 
 
@@ -267,8 +292,8 @@ export class Database{
 
 
         const q = await this.db.prepareAsync(`
-            INSERT INTO recordings (recording_name, file_path, length, group_id, categorized)
-            VALUES (?1, ?2, ?3, ?4, ?5)
+            INSERT INTO recordings (recording_name, file_path, length, group_id, categorized, created_at)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6)
         `);
 
         // try {
@@ -278,6 +303,7 @@ export class Database{
             length ?? null,
             groupId ?? null,
             categorized ? 1 : 0,
+            (_1 instanceof Recording ? _1.created : new Date()).toISOString(),
         ]);
             // return res;
         // } finally {

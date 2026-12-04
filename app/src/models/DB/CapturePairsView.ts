@@ -3,6 +3,7 @@ export type CapturePairsView = {
     recordingName : string,
     recordingPath : string,
     recordingLength : number,
+    recordingCreated : string,
     groupId? : number,
 
     transcriptionId : number,

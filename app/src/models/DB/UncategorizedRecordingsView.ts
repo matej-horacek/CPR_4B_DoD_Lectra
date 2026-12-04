@@ -4,5 +4,6 @@ export type UncategorizedRecordingsView = {
     recordingId : number,
     recordingName : string,
     recordingPath : string,
-    recordingLength : number
+    recordingLength : number,
+    recordingCreated : string
 }
