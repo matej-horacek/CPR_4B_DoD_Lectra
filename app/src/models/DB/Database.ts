@@ -25,7 +25,6 @@ export class Database{
     }
 
     async initialize(){
-        await this.db.createSessionAsync('lectra.db');
         await this.db.execAsync(`
             PRAGMA foreign_keys = ON;
 
@@ -46,7 +45,6 @@ export class Database{
                 length INTEGER,
                 group_id INTEGER,
                 categorized INTEGER,
-                CONSTRAINT c_status CHECK (status IN ('Error', 'NotProcessed', 'Processing', 'Ready', 'Unknown')),
                 FOREIGN KEY (group_id) REFERENCES groups(id)
                     ON DELETE CASCADE
                     ON UPDATE CASCADE
@@ -58,6 +56,7 @@ export class Database{
                 file_path TEXT,
                 status TEXT,
                 recording_id INTEGER,
+                CONSTRAINT c_status CHECK (status IN ('Error', 'NotProcessed', 'Processing', 'Ready', 'Unknown')),
                 FOREIGN KEY (recording_id) REFERENCES recordings(id)
                     ON DELETE CASCADE
                     ON UPDATE CASCADE
@@ -286,23 +285,39 @@ export class Database{
         
     }
 
-    async createRecordingGroup(recordingGroup : Group, parentGroup : Group): Promise<void>;
-    async createRecordingGroup(recordingGroup : Group, parentGroupId : number): Promise<void>;
-    async createRecordingGroup(name: string, parentGroupId : number, color: string): Promise<void>;
+    async getRecordingGroups() {
+        return this.db.getAllAsync<{
+            id: number;
+            name: string;
+            color: string | null;
+            fileCount: number;
+            durationMs: number;
+        }>(`
+            SELECT g.id, g.group_name AS name, g.hex_color AS color,
+                COUNT(r.id) AS fileCount,
+                COALESCE(SUM(r.length), 0) AS durationMs
+            FROM groups g
+            LEFT JOIN recordings r ON r.group_id = g.id
+            WHERE g.parent_id IS NULL
+            GROUP BY g.id
+            ORDER BY g.id;
+        `);
+    }
 
-    async createRecordingGroup(_1 : string | Group, _2: number | Group, _3? : string): Promise<void>{
-        
-        let name = _1 instanceof Group ? _1.name : _1
-        let color = _1 instanceof Group ? _1.color : _3
-        let parentId = _2 instanceof Group ? _2.id : _2
+    async createRecordingGroup(recordingGroup: Group, parentGroup: Group | null): Promise<Group>;
+    async createRecordingGroup(recordingGroup: Group, parentGroupId: number | null): Promise<Group>;
+    async createRecordingGroup(name: string, parentGroupId: number | null, color: string): Promise<Group>;
 
-
-        const q = await this.db.prepareAsync(`
-            INSERT INTO groups (group_name, hex_color, parent_id) 
+    async createRecordingGroup(_1: string | Group, _2: number | Group | null, _3?: string): Promise<Group> {
+        const name = _1 instanceof Group ? _1.name : _1;
+        const color = (_1 instanceof Group ? _1.color : _3) ?? "#c4c5cb";
+        const parentId = _2 instanceof Group ? _2.id : _2;
+        const result = await this.db.runAsync(`
+            INSERT INTO groups (group_name, hex_color, parent_id)
             VALUES (?1, ?2, ?3)
-        `)
+        `, name, color, parentId);
 
-        await q.executeAsync(name, color??"NULL", parentId)
+        return new Group(result.lastInsertRowId, name, color);
     }
 
 
