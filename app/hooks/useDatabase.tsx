@@ -3,6 +3,6 @@ import { useSQLiteContext } from "expo-sqlite";
 import { useMemo } from "react";
 
 export function useDatabase() {
-  const sqlite = useSQLiteContext();
-  return useMemo(() => new Database(sqlite), [sqlite]);
+	const sqlite = useSQLiteContext();
+	return useMemo(() => new Database(sqlite), [sqlite]);
 }
