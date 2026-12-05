@@ -1,29 +1,29 @@
-import { Directory, File, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from "expo-file-system";
+import { Platform } from "react-native";
 
+const RECORDINGS_FOLDER = "recordings";
 
-export const saveRecording = async (URI: string)  => {
+export const saveRecording = async (uri: string) => {
+  if (Platform.OS === "web") {
+    return uri;
+  }
 
-    const recordingsDir = new Directory(Paths.document, 'recordings');
-    recordingsDir.create({ intermediates: true, idempotent: true });
+  const recordingsFolder = new Directory(Paths.document, RECORDINGS_FOLDER);
+  recordingsFolder.create({ intermediates: true, idempotent: true });
 
-    const sourceFile = new File(URI);
+  const fileName = `recording-${Date.now()}.m4a`;
+  new File(uri).move(new File(recordingsFolder, fileName));
 
-    const fileName = `recording-${Date.now()}.m4a`;
-    const destinationFile = new File(recordingsDir, fileName);
+  return `${RECORDINGS_FOLDER}/${fileName}`;
+};
 
+export const getRecordingFile = (path: string) => {
+  if (Platform.OS === "web") {
+    return { uri: path };
+  }
 
-    sourceFile.move(destinationFile);
+  const fileName = path.replace(/^recordings\//, "");
+  return new File(Paths.document, RECORDINGS_FOLDER, fileName);
+};
 
-
-    return `recordings/${fileName}`;
-}
-
-export const getRecordingFile = (directory: string) => {
-    
-    const cleanName = directory.replace(/^recordings\//, '');
-    return new File(Paths.document, 'recordings', cleanName);
-}
-
-export const createRecordingName = () => {
-    return `recording-${Date.now()}`
-}
+export const createRecordingName = () => `recording-${Date.now()}`;
