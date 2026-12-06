@@ -2,8 +2,6 @@ import { LessonStatus } from "@/enum/LessonStatus";
 import { RecordingStatus } from "@/enum/RecordingStatus";
 import TranscriptionStatus from "@/enum/TranscriptionStatus";
 import * as SQLite from "expo-sqlite";
-import { Recording } from "../Recording";
-import { Transcription } from "../Transcription";
 import { LessonDetailView } from "./LessonDetailView";
 
 export type Subject = {
@@ -14,13 +12,24 @@ export type Subject = {
 	updatedAt: Date;
 };
 
+export type User = {
+	id: number;
+	email: string;
+	role: number;
+	createdAt: string;
+};
+
+export type Session = {
+	id: number;
+	userId: number;
+	expiresAt: string;
+	accessToken: string;
+};
+
 export type Lesson = {
 	id: number;
 	subjectId: number | null;
 	recordingId: number;
-	transcriptionId: number | null;
-	notesId: number | null;
-	summaryId: number | null;
 	title: string;
 	status: "recorded" | "processing" | "done" | "error";
 	errorMessage: string | null;
@@ -31,8 +40,9 @@ export type Lesson = {
 export type RecordingDetail = {
 	id: number;
 	filePath: string | null;
+	remotePath: string | null;
 	durationMs: number;
-	uploadStatus: "pending" | "uploaded" | "failed";
+	uploadStatus: RecordingStatus;
 	createdAt: Date;
 };
 
@@ -46,11 +56,54 @@ export type GeneratedText = {
 	updatedAt: Date;
 };
 
+export type TranscriptionDetail = GeneratedText & {
+	filePath: string | null;
+};
+
 export type LessonDetail = Lesson & {
 	recording: RecordingDetail;
-	transcription: GeneratedText | null;
+	transcription: TranscriptionDetail | null;
 	notes: GeneratedText | null;
 	summary: GeneratedText | null;
+};
+
+type TimestampInput = Date | string;
+
+export type BulkSubjectInput = Omit<Subject, "id" | "createdAt" | "updatedAt"> & {
+	id?: number;
+	createdAt: TimestampInput;
+	updatedAt: TimestampInput;
+};
+
+export type BulkRecordingInput = Omit<
+	RecordingDetail,
+	"id" | "createdAt" | "uploadStatus" | "remotePath"
+> & {
+	id?: number;
+	remotePath: string | null;
+	uploadStatus: RecordingStatus;
+	createdAt: TimestampInput;
+};
+
+export type BulkGeneratedTextInput = Omit<
+	GeneratedText,
+	"id" | "recordingId" | "createdAt" | "updatedAt"
+> & {
+	id?: number;
+	recordingId: number;
+	createdAt: TimestampInput;
+	updatedAt: TimestampInput;
+};
+
+export type BulkLessonInput = Omit<
+	Lesson,
+	"id" | "subjectId" | "recordingId" | "createdAt" | "updatedAt"
+> & {
+	id?: number;
+	subjectId: number | null;
+	recordingId: number;
+	createdAt: TimestampInput;
+	updatedAt: TimestampInput;
 };
 
 type SqliteTimestamps = {
@@ -58,13 +111,8 @@ type SqliteTimestamps = {
 	updatedAt: string;
 };
 
-type SqliteCreatedAt = {
-	createdAt: string;
-};
-
 type SubjectRow = Omit<Subject, keyof SqliteTimestamps> & SqliteTimestamps;
 type LessonRow = Omit<Lesson, keyof SqliteTimestamps> & SqliteTimestamps;
-type RecordingDetailRow = Omit<RecordingDetail, keyof SqliteCreatedAt> & SqliteCreatedAt;
 
 const parseDatabaseDate = (value: string): Date => {
 	const sqliteTimestamp = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?$/;
@@ -84,12 +132,8 @@ const toDateTimestamps = <T extends SqliteTimestamps>(
 	updatedAt: parseDatabaseDate(row.updatedAt),
 });
 
-const toDateCreatedAt = <T extends SqliteCreatedAt>(
-	row: T
-): Omit<T, keyof SqliteCreatedAt> & {createdAt: Date} => ({
-	...row,
-	createdAt: parseDatabaseDate(row.createdAt),
-});
+const toDatabaseTimestamp = (value: TimestampInput): string =>
+	value instanceof Date ? value.toISOString() : value;
 
 export class Database {
 	static DB: Database;
@@ -103,7 +147,22 @@ export class Database {
 	async initialize() {
 		await this.db.execAsync(`PRAGMA foreign_keys = ON`);
 
+		// await this.db.execAsync(`
+		// 	DROP TABLE IF EXISTS subjects;
+		// 	DROP TABLE IF EXISTS users;
+		// 	DROP TABLE IF EXISTS sessions;
+		// 	DROP TABLE IF EXISTS recordings;
+		// 	DROP TABLE IF EXISTS transcriptions;
+		// 	DROP TABLE IF EXISTS lesson_notes;
+		// 	DROP TABLE IF EXISTS lesson_summaries;
+		// 	DROP TABLE IF EXISTS lessons;
+		// 	DROP TABLE IF EXISTS stashed_recordings;
+		// 	DROP TABLE IF EXISTS stashed_lessons;
+		// `);
+
 		await this.db.execAsync(`
+
+			
 			CREATE TABLE IF NOT EXISTS subjects (
 				id INTEGER PRIMARY KEY,
 				name TEXT NOT NULL,
@@ -112,8 +171,26 @@ export class Database {
 				updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 			);
 
+			CREATE TABLE IF NOT EXISTS users (
+				id INTEGER PRIMARY KEY,
+				email TEXT NOT NULL,
+				role INTEGER NOT NULL,
+				created_at TEXT NOT NULL
+			);
+
+			CREATE TABLE IF NOT EXISTS sessions (
+				id INTEGER PRIMARY KEY,
+				user_id INTEGER NOT NULL,
+				expires_at TEXT NOT NULL,
+				access_token TEXT NOT NULL,
+				FOREIGN KEY (user_id) REFERENCES users(id)
+					ON DELETE CASCADE ON UPDATE CASCADE
+			);
+
+
 			CREATE TABLE IF NOT EXISTS recordings (
 				id INTEGER PRIMARY KEY,
+				remote_path TEXT,
 				file_path TEXT,
 				duration_ms INTEGER NOT NULL DEFAULT 0,
 				upload_status TEXT NOT NULL DEFAULT 'Not uploaded'
@@ -124,6 +201,7 @@ export class Database {
 			CREATE TABLE IF NOT EXISTS transcriptions (
 				id INTEGER PRIMARY KEY,
 				recording_id INTEGER NOT NULL UNIQUE,
+				file_path TEXT,
 				text TEXT,
 				status TEXT NOT NULL DEFAULT 'Unknown'
 					CHECK (status IN ('Ready', 'Processing', 'Not processed', 'Error', 'Unknown')),
@@ -159,14 +237,11 @@ export class Database {
 				FOREIGN KEY (recording_id) REFERENCES recordings(id)
 					ON DELETE CASCADE ON UPDATE CASCADE
 			);
-
+						
 			CREATE TABLE IF NOT EXISTS lessons (
 				id INTEGER PRIMARY KEY,
 				subject_id INTEGER,
 				recording_id INTEGER NOT NULL,
-				transcription_id INTEGER,
-				notes_id INTEGER,
-				summary_id INTEGER,
 				title TEXT NOT NULL,
 				status TEXT NOT NULL DEFAULT 'recorded'
 					CHECK (status IN ('recorded', 'processing', 'done', 'error')),
@@ -176,15 +251,449 @@ export class Database {
 				FOREIGN KEY (subject_id) REFERENCES subjects(id)
 					ON DELETE SET NULL ON UPDATE CASCADE,
 				FOREIGN KEY (recording_id) REFERENCES recordings(id)
-					ON DELETE CASCADE ON UPDATE CASCADE,
-				FOREIGN KEY (transcription_id) REFERENCES transcriptions(id)
-					ON DELETE SET NULL ON UPDATE CASCADE,
-				FOREIGN KEY (notes_id) REFERENCES lesson_notes(id)
-					ON DELETE SET NULL ON UPDATE CASCADE,
-				FOREIGN KEY (summary_id) REFERENCES lesson_summaries(id)
-					ON DELETE SET NULL ON UPDATE CASCADE
+					ON DELETE CASCADE ON UPDATE CASCADE
 			);
+
+			CREATE TABLE IF NOT EXISTS stashed_recordings (
+				original_id INTEGER PRIMARY KEY,
+				remote_path TEXT,
+				file_path TEXT,
+				duration_ms INTEGER NOT NULL,
+				upload_status TEXT NOT NULL,
+				created_at TEXT NOT NULL
+			);
+
+			CREATE TABLE IF NOT EXISTS stashed_lessons (
+				id INTEGER PRIMARY KEY,
+				recording_id INTEGER NOT NULL,
+				subject_id INTEGER,
+				title TEXT NOT NULL,
+				status TEXT NOT NULL,
+				error_message TEXT,
+				created_at TEXT NOT NULL,
+				updated_at TEXT NOT NULL
+			);
+
 		`);
+	}
+
+	// private async ensureTranscriptionFilePathColumn(): Promise<void> {
+	// 	const rows = await this.db.getAllAsync<{name: string}>(`PRAGMA table_info(transcriptions)`);
+	// 	const columns = new Set(rows.map(({name}) => name));
+	// 	if (!columns.has("file_path")) {
+	// 		await this.db.execAsync(`ALTER TABLE transcriptions ADD COLUMN file_path TEXT`);
+	// 	}
+	// }
+
+	private async insertMany<T>(
+		items: readonly T[],
+		insertOne: (item: T) => Promise<number>
+	): Promise<number[]> {
+		const ids: number[] = [];
+		if (items.length === 0) return ids;
+
+		await this.db.withTransactionAsync(async () => {
+			for (const item of items) {
+				ids.push(await insertOne(item));
+			}
+		});
+		return ids;
+	}
+
+	async bulkCreateSubjects(subjects: BulkSubjectInput[]): Promise<number[]> {
+		return this.insertMany(subjects, async (subject) => {
+			const result = await this.db.runAsync(
+				`INSERT INTO subjects (id, name, color, created_at, updated_at)
+				 VALUES (?1, ?2, ?3, ?4, ?5)
+				 ON CONFLICT(id) DO UPDATE SET
+					name = excluded.name,
+					updated_at = excluded.updated_at`,
+				subject.id ?? null,
+				subject.name,
+				subject.color,
+				toDatabaseTimestamp(subject.createdAt),
+				toDatabaseTimestamp(subject.updatedAt)
+			);
+			return subject.id ?? result.lastInsertRowId;
+		});
+	}
+
+	async bulkCreateRecordings(recordings: BulkRecordingInput[]): Promise<number[]> {
+		return this.insertMany(recordings, async (recording) => {
+			const result = await this.db.runAsync(
+				`INSERT INTO recordings
+					(id, remote_path, file_path, duration_ms, upload_status, created_at)
+				 VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+				 ON CONFLICT(remote_path) DO UPDATE SET
+					id = COALESCE(excluded.id, recordings.id),
+					file_path = COALESCE(excluded.file_path, recordings.file_path),
+					duration_ms = CASE
+						WHEN excluded.duration_ms > 0 THEN excluded.duration_ms
+						ELSE recordings.duration_ms
+					END,
+					upload_status = excluded.upload_status,
+					created_at = excluded.created_at`,
+				recording.id ?? null,
+				recording.remotePath,
+				recording.filePath,
+				recording.durationMs,
+				recording.uploadStatus,
+				toDatabaseTimestamp(recording.createdAt)
+			);
+			if (recording.remotePath == null) return result.lastInsertRowId;
+
+			const existing = await this.db.getFirstAsync<{id: number}>(
+				`SELECT id FROM recordings WHERE remote_path = ?1`,
+				recording.remotePath
+			);
+			if (!existing) throw new Error("Failed to retrieve the upserted recording");
+			return existing.id;
+		});
+	}
+
+	async bulkCreateTranscriptions(transcriptions: BulkGeneratedTextInput[]): Promise<number[]> {
+		return this.insertMany(transcriptions, async (transcription) => {
+			await this.db.runAsync(
+				`INSERT INTO transcriptions
+					(recording_id, text, status, error_message, created_at, updated_at)
+				 VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+				 ON CONFLICT(recording_id) DO UPDATE SET
+					text = excluded.text,
+					status = excluded.status,
+					error_message = excluded.error_message,
+					created_at = excluded.created_at,
+					updated_at = excluded.updated_at`,
+				transcription.recordingId,
+				transcription.text,
+				transcription.status,
+				transcription.errorMessage,
+				toDatabaseTimestamp(transcription.createdAt),
+				toDatabaseTimestamp(transcription.updatedAt)
+			);
+			const row = await this.db.getFirstAsync<{id: number}>(
+				`SELECT id FROM transcriptions WHERE recording_id = ?1`,
+				transcription.recordingId
+			);
+			if (!row) throw new Error("Failed to retrieve the upserted transcription");
+			return row.id;
+		});
+	}
+
+	async bulkCreateLessonNotes(notes: BulkGeneratedTextInput[]): Promise<number[]> {
+		return this.insertMany(notes, async (note) => {
+			await this.db.runAsync(
+				`INSERT INTO lesson_notes
+					(recording_id, content, status, error_message, created_at, updated_at)
+				 VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+				 ON CONFLICT(recording_id) DO UPDATE SET
+					content = excluded.content,
+					status = excluded.status,
+					error_message = excluded.error_message,
+					created_at = excluded.created_at,
+					updated_at = excluded.updated_at`,
+				note.recordingId,
+				note.text,
+				note.status,
+				note.errorMessage,
+				toDatabaseTimestamp(note.createdAt),
+				toDatabaseTimestamp(note.updatedAt)
+			);
+			const row = await this.db.getFirstAsync<{id: number}>(
+				`SELECT id FROM lesson_notes WHERE recording_id = ?1`,
+				note.recordingId
+			);
+			if (!row) throw new Error("Failed to retrieve the upserted lesson notes");
+			return row.id;
+		});
+	}
+
+	async bulkCreateLessonSummaries(summaries: BulkGeneratedTextInput[]): Promise<number[]> {
+		return this.insertMany(summaries, async (summary) => {
+			await this.db.runAsync(
+				`INSERT INTO lesson_summaries
+					(recording_id, content, status, error_message, created_at, updated_at)
+				 VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+				 ON CONFLICT(recording_id) DO UPDATE SET
+					content = excluded.content,
+					status = excluded.status,
+					error_message = excluded.error_message,
+					created_at = excluded.created_at,
+					updated_at = excluded.updated_at`,
+				summary.recordingId,
+				summary.text,
+				summary.status,
+				summary.errorMessage,
+				toDatabaseTimestamp(summary.createdAt),
+				toDatabaseTimestamp(summary.updatedAt)
+			);
+			const row = await this.db.getFirstAsync<{id: number}>(
+				`SELECT id FROM lesson_summaries WHERE recording_id = ?1`,
+				summary.recordingId
+			);
+			if (!row) throw new Error("Failed to retrieve the upserted lesson summary");
+			return row.id;
+		});
+	}
+
+	async bulkCreateLessons(lessons: BulkLessonInput[]): Promise<number[]> {
+		return this.insertMany(lessons, async (lesson) => {
+			const result = await this.db.runAsync(
+				`INSERT INTO lessons
+					(subject_id, recording_id, title, status, error_message, created_at, updated_at)
+				 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
+				lesson.subjectId,
+				lesson.recordingId,
+				lesson.title,
+				lesson.status,
+				lesson.errorMessage,
+				toDatabaseTimestamp(lesson.createdAt),
+				toDatabaseTimestamp(lesson.updatedAt)
+			);
+			return result.lastInsertRowId;
+		});
+	}
+
+	async stashUnuploadedRecordings(): Promise<void> {
+		await this.db.withTransactionAsync(async () => {
+			const existingStash = await this.db.getFirstAsync<{
+				recordingCount: number;
+				lessonCount: number;
+			}>(`
+				SELECT
+					(SELECT COUNT(*) FROM stashed_recordings) AS recordingCount,
+					(SELECT COUNT(*) FROM stashed_lessons) AS lessonCount
+			`);
+			if ((existingStash?.recordingCount ?? 0) > 0 || (existingStash?.lessonCount ?? 0) > 0) {
+				throw new Error(
+					"Cannot stash recordings while a previous stash is pending restoration"
+				);
+			}
+
+			await this.db.runAsync(
+				`INSERT INTO stashed_recordings
+					(original_id, remote_path, file_path, duration_ms, upload_status, created_at)
+				 SELECT id, remote_path, file_path, duration_ms, upload_status, created_at
+				 FROM recordings
+				 WHERE upload_status != ?1`,
+				RecordingStatus.Uploaded
+			);
+			const generatedText = await this.db.getFirstAsync<{hasGeneratedText: number}>(`
+				SELECT EXISTS(SELECT 1 FROM transcriptions WHERE recording_id IN (SELECT original_id FROM stashed_recordings))
+					OR EXISTS(SELECT 1 FROM lesson_notes WHERE recording_id IN (SELECT original_id FROM stashed_recordings))
+					OR EXISTS(SELECT 1 FROM lesson_summaries WHERE recording_id IN (SELECT original_id FROM stashed_recordings))
+					AS hasGeneratedText
+			`);
+			if (generatedText?.hasGeneratedText) {
+				throw new Error("Cannot stash unuploaded recordings that have generated text");
+			}
+
+			await this.db.execAsync(`
+				INSERT INTO stashed_lessons
+					(recording_id, subject_id, title, status, error_message, created_at, updated_at)
+				SELECT recording_id, subject_id, title, status, error_message, created_at, updated_at
+				FROM lessons
+				WHERE recording_id IN (SELECT original_id FROM stashed_recordings);
+				DELETE FROM lessons
+				WHERE recording_id IN (SELECT original_id FROM stashed_recordings);
+				DELETE FROM recordings
+				WHERE id IN (SELECT original_id FROM stashed_recordings);
+			`);
+		});
+	}
+
+	async restoreStashedRecordings(): Promise<void> {
+		await this.db.withTransactionAsync(async () => {
+			const stashedRecordings = await this.db.getAllAsync<{
+				originalId: number;
+				remotePath: string | null;
+				filePath: string | null;
+				durationMs: number;
+				uploadStatus: RecordingStatus;
+				createdAt: string;
+			}>(`
+				SELECT
+					original_id AS originalId,
+					remote_path AS remotePath,
+					file_path AS filePath,
+					duration_ms AS durationMs,
+					upload_status AS uploadStatus,
+					created_at AS createdAt
+				FROM stashed_recordings
+				ORDER BY original_id
+			`);
+			const stashedLessons = await this.db.getAllAsync<{
+				recordingId: number;
+				subjectId: number | null;
+				title: string;
+				status: Lesson["status"];
+				errorMessage: string | null;
+				createdAt: string;
+				updatedAt: string;
+			}>(`
+				SELECT
+					recording_id AS recordingId,
+					subject_id AS subjectId,
+					title,
+					status,
+					error_message AS errorMessage,
+					created_at AS createdAt,
+					updated_at AS updatedAt
+				FROM stashed_lessons
+				ORDER BY id
+			`);
+			if (stashedRecordings.length === 0) {
+				if (stashedLessons.length > 0) {
+					throw new Error("Stashed records exist without their recordings");
+				}
+				return;
+			}
+
+			const recordingIdMap = new Map<number, number>();
+			for (const recording of stashedRecordings) {
+				const result = await this.db.runAsync(
+					`INSERT INTO recordings
+						(remote_path, file_path, duration_ms, upload_status, created_at)
+					 VALUES (?1, ?2, ?3, ?4, ?5)
+					 ON CONFLICT(remote_path) DO UPDATE SET
+						file_path = COALESCE(excluded.file_path, recordings.file_path),
+						duration_ms = CASE
+							WHEN excluded.duration_ms > 0 THEN excluded.duration_ms
+							ELSE recordings.duration_ms
+						END`,
+					recording.remotePath,
+					recording.filePath,
+					recording.durationMs,
+					recording.uploadStatus,
+					recording.createdAt
+				);
+				if (recording.remotePath == null) {
+					recordingIdMap.set(recording.originalId, result.lastInsertRowId);
+					continue;
+				}
+				const restored = await this.db.getFirstAsync<{id: number}>(
+					`SELECT id FROM recordings WHERE remote_path = ?1`,
+					recording.remotePath
+				);
+				if (!restored) throw new Error("Failed to retrieve a restored recording");
+				recordingIdMap.set(recording.originalId, restored.id);
+			}
+
+			for (const lesson of stashedLessons) {
+				const recordingId = recordingIdMap.get(lesson.recordingId);
+				if (recordingId == null) {
+					throw new Error(
+						`Stashed lesson references missing recording ${lesson.recordingId}`
+					);
+				}
+				await this.db.runAsync(
+					`INSERT INTO lessons
+						(subject_id, recording_id, title, status, error_message, created_at, updated_at)
+					 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
+					lesson.subjectId,
+					recordingId,
+					lesson.title,
+					lesson.status,
+					lesson.errorMessage,
+					lesson.createdAt,
+					lesson.updatedAt
+				);
+			}
+
+			await this.db.runAsync(`DELETE FROM stashed_lessons`);
+			await this.db.runAsync(`DELETE FROM stashed_recordings`);
+		});
+	}
+
+	async deleteAllDataExceptUsersAndSessions(): Promise<void> {
+		await this.db.withTransactionAsync(async () => {
+			await this.db.runAsync(`DELETE FROM lessons`);
+			await this.db.runAsync(`DELETE FROM transcriptions`);
+			await this.db.runAsync(`DELETE FROM lesson_notes`);
+			await this.db.runAsync(`DELETE FROM lesson_summaries`);
+			await this.db.runAsync(`DELETE FROM recordings`);
+			await this.db.runAsync(`DELETE FROM subjects`);
+			await this.db.runAsync(`DELETE FROM stashed_lessons`);
+			await this.db.runAsync(`DELETE FROM stashed_recordings`);
+		});
+	}
+
+	async createUser(user: User): Promise<void> {
+		await this.db.runAsync(
+			`INSERT INTO users (id, email, role, created_at)
+			 VALUES (?1, ?2, ?3, ?4)
+			 ON CONFLICT(id) DO UPDATE SET
+				email = excluded.email,
+				role = excluded.role,
+				created_at = excluded.created_at`,
+			user.id,
+			user.email,
+			user.role,
+			user.createdAt
+		);
+	}
+
+	async userExists(userId: number): Promise<boolean> {
+		const user = await this.db.getFirstAsync<{id: number}>(
+			`SELECT id FROM users WHERE id = ?1`,
+			userId
+		);
+		return user !== null;
+	}
+
+	async deleteUser(userId: number): Promise<void> {
+		await this.db.runAsync(`DELETE FROM users WHERE id = ?1`, userId);
+	}
+
+	async createSession(userId: number, expiresAt: string, accessToken: string): Promise<number> {
+		const result = await this.db.runAsync(
+			`INSERT INTO sessions (user_id, expires_at, access_token)
+			 VALUES (?1, ?2, ?3)`,
+			userId,
+			expiresAt,
+			accessToken
+		);
+		return result.lastInsertRowId;
+	}
+
+	async getFirstActiveSession(): Promise<Session | null> {
+		return this.db.getFirstAsync<Session>(`
+			SELECT
+				id,
+				user_id AS userId,
+				expires_at AS expiresAt,
+				access_token AS accessToken
+			FROM sessions
+			WHERE julianday(expires_at) > julianday('now')
+			ORDER BY id ASC
+			LIMIT 1
+		`);
+	}
+
+	async deleteSession(sessionId: number): Promise<void> {
+		await this.db.runAsync(`DELETE FROM sessions WHERE id = ?1`, sessionId);
+	}
+
+	async deactivateSession(sessionId: number): Promise<void> {
+		await this.db.runAsync(
+			`UPDATE sessions SET expires_at = ?1 WHERE id = ?2`,
+			new Date().toISOString(),
+			sessionId
+		);
+	}
+
+	async deactivateUserSessions(userId: number): Promise<void> {
+		await this.db.runAsync(
+			`UPDATE sessions SET expires_at = ?1 WHERE user_id = ?2`,
+			new Date().toISOString(),
+			userId
+		);
+	}
+
+	async deactivateAllUserSessions(): Promise<void> {
+		await this.db.runAsync(
+			`UPDATE sessions SET expires_at = ?1 WHERE 1 = 1`,
+			new Date().toISOString()
+		);
 	}
 
 	async getSubjectOverviews() {
@@ -264,8 +773,7 @@ export class Database {
 		const rows = await this.db.getAllAsync<LessonRow>(
 			`
 			SELECT id, subject_id AS subjectId, recording_id AS recordingId,
-				transcription_id AS transcriptionId, notes_id AS notesId,
-				summary_id AS summaryId, title, status,
+				title, status,
 				error_message AS errorMessage,
 				created_at AS createdAt, updated_at AS updatedAt
 			FROM lessons
@@ -316,8 +824,7 @@ export class Database {
 		const rows = await this.db.getAllAsync<LessonRow>(
 			`
 			SELECT id, subject_id AS subjectId, recording_id AS recordingId,
-				transcription_id AS transcriptionId, notes_id AS notesId,
-				summary_id AS summaryId, title, status,
+				title, status,
 				error_message AS errorMessage,
 				created_at AS createdAt, updated_at AS updatedAt
 			FROM lessons WHERE id = ?1
@@ -327,20 +834,68 @@ export class Database {
 		return rows[0] ? toDateTimestamps(rows[0]) : null;
 	}
 
+	async getLessonByRecordingId(recordingId: number): Promise<Lesson | null> {
+		const lesson = await this.db.getFirstAsync<LessonRow>(
+			`
+			SELECT id, subject_id AS subjectId, recording_id AS recordingId,
+				title, status,
+				error_message AS errorMessage,
+				created_at AS createdAt, updated_at AS updatedAt
+			FROM lessons
+			WHERE recording_id = ?1
+			ORDER BY id
+			LIMIT 1
+			`,
+			recordingId
+		);
+		return lesson ? toDateTimestamps(lesson) : null;
+	}
+
 	async assignLessonSubject(lessonId: number, subjectId: number | null): Promise<void> {
-		await this.db.runAsync(
+		const result = await this.db.runAsync(
 			`UPDATE lessons SET subject_id = ?1, updated_at = ?2 WHERE id = ?3`,
 			subjectId,
 			new Date().toISOString(),
 			lessonId
 		);
+		if (result.changes === 0) throw new Error("Lesson was not found");
+	}
+
+	async updateLessonTitle(lessonId: number, title: string): Promise<void> {
+		const cleanTitle = title.trim();
+		if (!cleanTitle) throw new Error("Lesson title cannot be empty");
+
+		const result = await this.db.runAsync(
+			`UPDATE lessons SET title = ?1, updated_at = ?2 WHERE id = ?3`,
+			cleanTitle,
+			new Date().toISOString(),
+			lessonId
+		);
+		if (result.changes === 0) throw new Error("Lesson was not found");
 	}
 
 	async deleteLesson(id: number): Promise<void> {
-		const lesson = await this.getLesson(id);
-		if (!lesson) return;
-		await this.db.runAsync(`DELETE FROM lessons WHERE id = ?1`, id);
-		await this.db.runAsync(`DELETE FROM recordings WHERE id = ?1`, lesson.recordingId);
+		await this.db.withTransactionAsync(async () => {
+			const lesson = await this.getLesson(id);
+			if (!lesson) return;
+			await this.assertLessonCanBeDeleted(id);
+			await this.db.runAsync(`DELETE FROM lessons WHERE id = ?1`, id);
+			await this.db.runAsync(`DELETE FROM recordings WHERE id = ?1`, lesson.recordingId);
+		});
+	}
+
+	async assertLessonCanBeDeleted(lessonId: number): Promise<void> {
+		const lesson = await this.getLesson(lessonId);
+		if (!lesson) throw new Error("Lesson was not found");
+
+		const otherLesson = await this.db.getFirstAsync<{id: number}>(
+			`SELECT id FROM lessons WHERE recording_id = ?1 AND id != ?2 LIMIT 1`,
+			lesson.recordingId,
+			lessonId
+		);
+		if (otherLesson) {
+			throw new Error("Cannot delete a lesson while other lessons reference its recording");
+		}
 	}
 
 	async getLessonDetails(ids: number[]): Promise<LessonDetail[]> {
@@ -353,19 +908,18 @@ export class Database {
 				l.id AS lessonId,
 				l.subject_id AS subjectId,
 				l.recording_id AS recordingId,
-				l.transcription_id AS transcriptionId,
-				l.notes_id AS notesId,
-				l.summary_id AS summaryId,
 				l.title AS title,
 				l.status AS status,
 				l.error_message AS errorMessage,
 				l.created_at AS createdAt,
 				l.updated_at AS updatedAt,
 				r.file_path AS recordingFilePath,
+				r.remote_path AS recordingRemotePath,
 				r.duration_ms AS recordingDurationMs,
 				r.upload_status AS recordingUploadStatus,
 				r.created_at AS recordingCreatedAt,
 				t.id AS transcriptionIdResult,
+				t.file_path AS transcriptionFilePath,
 				t.text AS transcriptionText,
 				t.status AS transcriptionStatus,
 				t.error_message AS transcriptionErrorMessage,
@@ -386,14 +940,11 @@ export class Database {
 			FROM lessons l
 			INNER JOIN recordings r ON r.id = l.recording_id
 			LEFT JOIN transcriptions t
-				ON t.id = l.transcription_id
-				AND t.recording_id = l.recording_id
+				ON t.recording_id = l.recording_id
 			LEFT JOIN lesson_notes n
-				ON n.id = l.notes_id
-				AND n.recording_id = l.recording_id
+				ON n.recording_id = l.recording_id
 			LEFT JOIN lesson_summaries s
-				ON s.id = l.summary_id
-				AND s.recording_id = l.recording_id
+				ON s.recording_id = l.recording_id
 			WHERE l.id IN (${placeholders})
 		`,
 			...ids
@@ -427,13 +978,19 @@ export class Database {
 				};
 			};
 
+			const transcription = toGeneratedText(
+				row.transcriptionIdResult,
+				row.transcriptionText,
+				row.transcriptionStatus,
+				row.transcriptionErrorMessage,
+				row.transcriptionCreatedAt,
+				row.transcriptionUpdatedAt
+			);
+
 			return {
 				id: row.lessonId,
 				subjectId: row.subjectId,
 				recordingId: row.recordingId,
-				transcriptionId: row.transcriptionId,
-				notesId: row.notesId,
-				summaryId: row.summaryId,
 				title: row.title,
 				status: row.status,
 				errorMessage: row.errorMessage,
@@ -442,18 +999,13 @@ export class Database {
 				recording: {
 					id: row.recordingId,
 					filePath: row.recordingFilePath,
+					remotePath: row.recordingRemotePath,
 					durationMs: row.recordingDurationMs,
 					uploadStatus: row.recordingUploadStatus,
 					createdAt: parseDatabaseDate(row.recordingCreatedAt),
 				},
-				transcription: toGeneratedText(
-					row.transcriptionIdResult,
-					row.transcriptionText,
-					row.transcriptionStatus,
-					row.transcriptionErrorMessage,
-					row.transcriptionCreatedAt,
-					row.transcriptionUpdatedAt
-				),
+				transcription:
+					transcription ? {...transcription, filePath: row.transcriptionFilePath} : null,
 				notes: toGeneratedText(
 					row.notesIdResult,
 					row.notesText,
@@ -484,15 +1036,120 @@ export class Database {
 		return detail ?? null;
 	}
 
-	async setRecordingUploadStatus(
-		recordingId: number,
-		status: "pending" | "uploaded" | "failed"
-	): Promise<void> {
-		await this.db.runAsync(
+	async setRecordingUploadStatus(recordingId: number, status: RecordingStatus): Promise<void> {
+		const result = await this.db.runAsync(
 			`UPDATE recordings SET upload_status = ?1 WHERE id = ?2`,
 			status,
 			recordingId
 		);
+		if (result.changes === 0) throw new Error("Recording was not found");
+	}
+
+	async getRecordingUploadDetails(recordingId: number): Promise<{
+		filePath: string | null;
+		title: string | null;
+		subjectId: number | null;
+		uploadStatus: RecordingStatus;
+	}> {
+		const details = await this.db.getFirstAsync<{
+			filePath: string | null;
+			title: string | null;
+			subjectId: number | null;
+			uploadStatus: RecordingStatus;
+		}>(
+			`SELECT r.file_path AS filePath, r.upload_status AS uploadStatus,
+				(SELECT l.title FROM lessons l
+				 WHERE l.recording_id = r.id ORDER BY l.id LIMIT 1) AS title,
+				(SELECT l.subject_id FROM lessons l
+				 WHERE l.recording_id = r.id ORDER BY l.id LIMIT 1) AS subjectId
+			 FROM recordings r
+			 WHERE r.id = ?1`,
+			recordingId
+		);
+		if (!details) throw new Error("Recording was not found");
+		return details;
+	}
+
+	async updateUploadedRecording(
+		recordingId: number,
+		remoteId: number,
+		remotePath: string
+	): Promise<void> {
+		if (!Number.isSafeInteger(remoteId) || remoteId <= 0) {
+			throw new Error("Remote recording ID must be a positive safe integer");
+		}
+		if (!remotePath.trim()) throw new Error("Remote recording path cannot be empty");
+
+		await this.db.withTransactionAsync(async () => {
+			const recording = await this.db.getFirstAsync<{id: number}>(
+				`SELECT id FROM recordings WHERE id = ?1`,
+				recordingId
+			);
+			if (!recording) throw new Error("Recording was not found");
+
+			const conflictingId = await this.db.getFirstAsync<{id: number}>(
+				`SELECT id FROM recordings WHERE id = ?1 AND id != ?2`,
+				remoteId,
+				recordingId
+			);
+			if (conflictingId) {
+				throw new Error(`Recording ID ${remoteId} is already in use`);
+			}
+
+			const conflictingPath = await this.db.getFirstAsync<{id: number}>(
+				`SELECT id FROM recordings WHERE remote_path = ?1 AND id != ?2`,
+				remotePath,
+				recordingId
+			);
+			if (conflictingPath) {
+				throw new Error(
+					"Remote recording path is already associated with another recording"
+				);
+			}
+
+			const result = await this.db.runAsync(
+				`UPDATE recordings
+				 SET id = ?1, remote_path = ?2, upload_status = ?3
+				 WHERE id = ?4`,
+				remoteId,
+				remotePath,
+				RecordingStatus.Uploaded,
+				recordingId
+			);
+			if (result.changes === 0) throw new Error("Recording was not found");
+		});
+	}
+
+	async assertRecordingCanBeDeleted(recordingId: number): Promise<void> {
+		const recording = await this.db.getFirstAsync<{id: number}>(
+			`SELECT id FROM recordings WHERE id = ?1`,
+			recordingId
+		);
+		if (!recording) throw new Error("Recording was not found");
+
+		const children = await this.db.getFirstAsync<{hasChildren: number}>(
+			`SELECT
+				EXISTS(SELECT 1 FROM lessons WHERE recording_id = ?1)
+				OR EXISTS(SELECT 1 FROM transcriptions WHERE recording_id = ?1)
+				OR EXISTS(SELECT 1 FROM lesson_notes WHERE recording_id = ?1)
+				OR EXISTS(SELECT 1 FROM lesson_summaries WHERE recording_id = ?1)
+				AS hasChildren`,
+			recordingId
+		);
+		if (children?.hasChildren) {
+			throw new Error("Cannot delete a recording that has dependent records");
+		}
+	}
+
+	async deleteRecording(recordingId: number): Promise<void> {
+		await this.db.withTransactionAsync(async () => {
+			await this.assertRecordingCanBeDeleted(recordingId);
+			const result = await this.db.runAsync(
+				`DELETE FROM recordings WHERE id = ?1`,
+				recordingId
+			);
+			if (result.changes === 0) throw new Error("Recording was not found");
+		});
 	}
 
 	async setLessonStatus(
@@ -514,38 +1171,56 @@ export class Database {
 		lessonId: number,
 		text: string | null,
 		status: TranscriptionStatus,
-		errorMessage: string | null = null
+		errorMessage: string | null = null,
+		filePath: string | null = null
 	): Promise<void> {
 		const lesson = await this.getLesson(lessonId);
 		if (!lesson) throw new Error("Lesson was not found");
-		const result = await this.db.runAsync(
-			`
-			INSERT INTO transcriptions
-				(recording_id, text, status, error_message)
-			VALUES (?1, ?2, ?3, ?4)
-			ON CONFLICT(recording_id) DO UPDATE SET
-				text = excluded.text,
-				status = excluded.status,
-				error_message = excluded.error_message,
-				updated_at = CURRENT_TIMESTAMP
-		`,
+		await this.saveTranscriptionForRecording(
 			lesson.recordingId,
 			text,
 			status,
-			errorMessage
+			errorMessage,
+			filePath
 		);
+	}
 
-		const transcription = await this.db.getFirstAsync<{id: number}>(
-			`SELECT id FROM transcriptions WHERE recording_id = ?1`,
-			lesson.recordingId
-		);
-		if (!transcription) throw new Error("Failed to save transcription");
-		await this.db.runAsync(
-			`UPDATE lessons SET transcription_id = ?1, updated_at = ?2 WHERE id = ?3`,
-			transcription.id,
-			new Date().toISOString(),
-			lessonId
-		);
+	async saveTranscriptionForRecording(
+		recordingId: number,
+		text: string | null,
+		status: TranscriptionStatus,
+		errorMessage: string | null = null,
+		filePath: string | null = null
+	): Promise<number> {
+		let transcriptionId: number | null = null;
+		await this.db.withTransactionAsync(async () => {
+			await this.db.runAsync(
+				`INSERT INTO transcriptions
+					(recording_id, file_path, text, status, error_message)
+				 VALUES (?1, ?2, ?3, ?4, ?5)
+				 ON CONFLICT(recording_id) DO UPDATE SET
+					file_path = excluded.file_path,
+					text = excluded.text,
+					status = excluded.status,
+					error_message = excluded.error_message,
+					updated_at = CURRENT_TIMESTAMP`,
+				recordingId,
+				filePath,
+				text,
+				status,
+				errorMessage
+			);
+
+			const transcription = await this.db.getFirstAsync<{id: number}>(
+				`SELECT id FROM transcriptions WHERE recording_id = ?1`,
+				recordingId
+			);
+			if (!transcription) throw new Error("Failed to save transcription");
+			transcriptionId = transcription.id;
+		});
+
+		if (transcriptionId == null) throw new Error("Failed to save transcription");
+		return transcriptionId;
 	}
 
 	async saveNotes(
@@ -571,18 +1246,6 @@ export class Database {
 			content,
 			status,
 			errorMessage
-		);
-
-		const notes = await this.db.getFirstAsync<{id: number}>(
-			`SELECT id FROM lesson_notes WHERE recording_id = ?1`,
-			lesson.recordingId
-		);
-		if (!notes) throw new Error("Failed to save lesson notes");
-		await this.db.runAsync(
-			`UPDATE lessons SET notes_id = ?1, updated_at = ?2 WHERE id = ?3`,
-			notes.id,
-			new Date().toISOString(),
-			lessonId
 		);
 	}
 
@@ -610,65 +1273,28 @@ export class Database {
 			status,
 			errorMessage
 		);
-
-		const summary = await this.db.getFirstAsync<{id: number}>(
-			`SELECT id FROM lesson_summaries WHERE recording_id = ?1`,
-			lesson.recordingId
-		);
-		if (!summary) throw new Error("Failed to save lesson summary");
-		await this.db.runAsync(
-			`UPDATE lessons SET summary_id = ?1, updated_at = ?2 WHERE id = ?3`,
-			summary.id,
-			new Date().toISOString(),
-			lessonId
-		);
 	}
 
 	async createRecording(
 		filePath: string,
 		durationMs: number,
-		recordingStatus: RecordingStatus
+		recordingStatus: RecordingStatus,
+		remotePath: string | null = null
 	): Promise<number> {
 		const result = await this.db.runAsync(
-			`INSERT INTO recordings (file_path, upload_status, duration_ms)
-			 VALUES (?1, ?2, ?3)`,
+			`INSERT INTO recordings (file_path, upload_status, duration_ms, remote_path)
+			 VALUES (?1, ?2, ?3, ?4)`,
 			filePath,
 			recordingStatus,
-			durationMs
+			durationMs,
+			remotePath
 		);
 		return result.lastInsertRowId;
 	}
 
-	// async getUncategorized(): Promise<Recording[]> {
-	// 	const lessons = await this.getUncategorizedLessons();
-	// 	const recordings: Recording[] = [];
-	// 	for (const lesson of lessons) {
-	// 		const detail = await this.getLessonDetail(lesson.id);
-	// 		if (!detail) continue;
-	// 		const recording = new Recording(
-	// 			detail.recording.durationMs,
-	// 			detail.title,
-	// 			new Date(detail.recording.createdAt),
-	// 			detail.recording.filePath ?? undefined
-	// 		);
-	// 		recording.id = detail.recording.id;
-	// 		recordings.push(recording);
-	// 	}
-	// 	return recordings;
+	// async createTranscription(transcription: Transcription, recording: Recording): Promise<void>;
+	// async createTranscription(_1: Transcription, _2: Recording): Promise<void> {
+	// 	if (_2.id == null) throw new Error("Recording id is required");
+	// 	await this.saveTranscriptionForRecording(_2.id, null, _1.status, null, _1.path);
 	// }
-
-	async createTranscription(transcription: Transcription, recording: Recording): Promise<void>;
-	async createTranscription(_1: Transcription, _2: Recording): Promise<void> {
-		if (_2.id == null) throw new Error("Recording id is required");
-		await this.saveTranscription(
-			(
-				await this.db.getFirstAsync<{id: number}>(
-					`SELECT id FROM lessons WHERE recording_id = ?1`,
-					_2.id
-				)
-			)?.id ?? 0,
-			_1.path,
-			_1.status
-		);
-	}
 }
