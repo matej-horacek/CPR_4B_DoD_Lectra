@@ -1,41 +1,92 @@
 import "@/assets/css/main.css";
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { Database } from "@/models/DB/Database";
-import { Tabs } from "expo-router";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Stack } from "expo-router";
 import { SQLiteProvider } from "expo-sqlite";
 import { StatusBar } from "expo-status-bar";
+import { Text, View } from "react-native";
 
 export { ErrorBoundary } from "expo-router";
 
-export const unstable_settings = {anchor: "index"};
+const queryClient = new QueryClient();
 
 export default function Layout() {
-  return (
-    <SQLiteProvider
-      databaseName="lectra.db"
-      onInit={async (sqlite) => {
-        await new Database(sqlite).initialize();
-      }}
-    >
-      <StatusBar style="light" />
-      <Tabs
-        backBehavior="initialRoute"
-        screenOptions={{
-          headerStyle: {backgroundColor: "#111215"},
-          headerTintColor: "#f5f5f7",
-          headerShadowVisible: false,
-          sceneStyle: {backgroundColor: "#111215"},
-          tabBarStyle: {backgroundColor: "#18191d", borderTopColor: "#303136"},
-          tabBarActiveTintColor: "#ffffff",
-          tabBarInactiveTintColor: "#98999f",
-          tabBarIcon: () => null,
-          tabBarIconStyle: {display: "none"},
-          tabBarLabelStyle: {fontSize: 14, fontWeight: "600"},
-          tabBarItemStyle: {paddingVertical: 10},
-        }}
-      >
-        <Tabs.Screen name="index" options={{title: "Record"}} />
-        <Tabs.Screen name="files" options={{title: "Recorded files"}} />
-      </Tabs>
-    </SQLiteProvider>
-  );
+	return (
+		<SQLiteProvider
+			databaseName="lectra.db"
+			onInit={async (sqlite) => {
+				await new Database(sqlite).initialize();
+			}}
+		>
+			<QueryClientProvider client={queryClient}>
+				<AuthProvider>
+					<StatusBar style="light" />
+					<RootNavigator />
+				</AuthProvider>
+			</QueryClientProvider>
+		</SQLiteProvider>
+	);
+}
+
+function RootNavigator() {
+	const {session, isLoading, initializationError} = useAuth();
+
+	if (initializationError) {
+		return (
+			<View
+				style={{flex: 1, justifyContent: "center", padding: 24, backgroundColor: "#111215"}}
+			>
+				<Text style={{color: "#f5f5f7"}}>
+					Could not restore your session: {initializationError.message}
+				</Text>
+			</View>
+		);
+	}
+
+	if (isLoading) {
+		return (
+			<View
+				style={{
+					flex: 1,
+					justifyContent: "center",
+					alignItems: "center",
+					backgroundColor: "#111215",
+				}}
+			>
+				<Text style={{color: "#f5f5f7"}}>Loading your session...</Text>
+			</View>
+		);
+	}
+
+	return (
+		<Stack
+			screenOptions={{
+				contentStyle: {
+					backgroundColor: "#111215",
+				},
+			}}
+		>
+			<Stack.Protected guard={!session}>
+				<Stack.Screen
+					name="login"
+					options={{headerShown: false}}
+				/>
+				<Stack.Screen
+					name="register"
+					options={{headerShown: false}}
+				/>
+				<Stack.Screen
+					name="subject"
+					options={{headerShown: false}}
+				/>
+			</Stack.Protected>
+			<Stack.Protected guard={!!session}>
+				<Stack.Screen
+					name="(app)"
+					options={{headerShown: false}}
+				/>
+			</Stack.Protected>
+		</Stack>
+	);
 }
