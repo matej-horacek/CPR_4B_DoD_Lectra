@@ -20,7 +20,6 @@ namespace api.Controllers
 
             // Initialize Claude
             var client = new AnthropicClient();
-
             // Construct the request
             var parameters = new MessageCreateParams
             {
