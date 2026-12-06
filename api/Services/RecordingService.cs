@@ -30,7 +30,7 @@ public class RecordingService(AppDbContext db)
             UserId = userId,
             SubjectId = subjectId,
             Title = title,
-            FilePath = filePath,
+            RecordingPath = filePath,
         };
 
         db.Recordings.Add(entity);

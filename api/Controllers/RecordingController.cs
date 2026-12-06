@@ -17,7 +17,8 @@ namespace api.Controllers
         private readonly IConfiguration _config;
         private readonly ILogger<RecordingController> _logger;
         private readonly RecordingService _recordingService;
-        private readonly string _recordingsDirectory;
+
+        public static string RecordingsDirectory => Path.Combine("/var/recordings");
 
         public RecordingController(
             IWhisperClient whisperClient,
@@ -33,9 +34,8 @@ namespace api.Controllers
             _config = config;
             _recordingService = recordingService;
             _logger = logger;
-
+/*
             var directory = Path.Combine("/var/recordings");
-            var configuredPath = _config["RECORDINGS_PATH"];
             if (!string.IsNullOrWhiteSpace(configuredPath))
             {
                 _recordingsDirectory = configuredPath;
@@ -48,9 +48,9 @@ namespace api.Controllers
             {
                 _recordingsDirectory = Path.Combine("/var", "recordings");
             }
-
-            Directory.CreateDirectory(directory);
-            Directory.CreateDirectory(_recordingsDirectory);
+*/
+            Directory.CreateDirectory(RecordingsDirectory);
+            //Directory.CreateDirectory(_recordingsDirectory);
         }
 
 
@@ -71,7 +71,7 @@ namespace api.Controllers
                 ext = ".mp3";
 
             var audioFileName = $"{id}{ext}";
-            var audioFilePath = Path.Combine(_recordingsDirectory, audioFileName);
+            var audioFilePath = Path.Combine(RecordingsDirectory, audioFileName);
 
             try
             {
@@ -158,7 +158,7 @@ namespace api.Controllers
 
             await _recordingService.DeleteRecordingAsync(recording, ct);
 
-            System.IO.File.Delete(recording.FilePath);
+            System.IO.File.Delete(recording.RecordingPath);
 
             return NoContent();
         }
@@ -180,11 +180,11 @@ namespace api.Controllers
             if(recording == null)
                 return NotFound($"Recording with ID '{id}' doesn't exist.");
 
-            var audioFile = Directory.GetFiles(_recordingsDirectory, $"{recording.FilePath}.*")
+            var audioFile = Directory.GetFiles(RecordingsDirectory, $"{recording.RecordingPath}.*")
                 .FirstOrDefault(f => !f.EndsWith(".txt") && !f.EndsWith(".json"));
 
-            if (audioFile == null && recording != null && System.IO.File.Exists(recording.FilePath))
-                audioFile = recording.FilePath;
+            if (audioFile == null && recording != null && System.IO.File.Exists(recording.RecordingPath))
+                audioFile = recording.RecordingPath;
 
             if (audioFile == null || !System.IO.File.Exists(audioFile))
                 return NotFound($"Recording with ID '{id}' was not found in storage.");
@@ -313,15 +313,15 @@ namespace api.Controllers
             }
 
             var textFile = $"{id}.txt";
-            var jsonFilePath = Path.Combine(_recordingsDirectory, $"{id}.json");
-            var textFilePath = Path.Combine(_recordingsDirectory, textFile);
+            var jsonFilePath = Path.Combine(RecordingsDirectory, $"{id}.json");
+            var textFilePath = Path.Combine(RecordingsDirectory, textFile);
 
             await System.IO.File.WriteAllBytesAsync(jsonFilePath, rawBytes, ct);
             await System.IO.File.WriteAllTextAsync(textFilePath, payload.Text ?? string.Empty, ct);
 
             if (recording != null)
             {
-                recording.NotePath = textFile;
+                recording.TranscriptPath = textFile;
                 recording.ProcessingResults.Add(new ProcessingResult
                 {
                     Step = ProcessingStep.Transcription,
@@ -350,7 +350,7 @@ namespace api.Controllers
         [HttpGet("{id}/transcript")]
         public async Task<IActionResult> GetTranscript(string id, CancellationToken ct = default)
         {
-            var textFilePath = Path.Combine(_recordingsDirectory, $"{id}.txt");
+            var textFilePath = Path.Combine(RecordingsDirectory, $"{id}.txt");
             if (!System.IO.File.Exists(textFilePath))
                 return NotFound($"Transcript for recording '{id}' not found.");
 
@@ -366,7 +366,7 @@ namespace api.Controllers
         [HttpGet("{id}/transcript/file")]
         public IActionResult DownloadTranscriptFile(string id)
         {
-            var textFilePath = Path.Combine(_recordingsDirectory, $"{id}.txt");
+            var textFilePath = Path.Combine(RecordingsDirectory, $"{id}.txt");
             if (!System.IO.File.Exists(textFilePath))
                 return NotFound($"Transcript text file for recording '{id}' not found.");
 
