@@ -1,8 +1,7 @@
-import { RecordingPresets, useAudioPlayer } from "expo-audio";
+import { useAudioPlayer } from "expo-audio";
 import { useState } from "react";
 import { Button, View, Text } from "react-native";
-import { File } from 'expo-file-system';
-import { getRecordingFile } from "@/utils/StoreFile";
+import { useRecordingSource } from "../../../hooks/useRecordingSource";
 
 interface AudioPlayerProps {
     audioTrack : {name: string, fileName: string};
@@ -12,7 +11,7 @@ export const AudioPlayer = ({audioTrack} : AudioPlayerProps) => {
     
     const [status, setStatus] = useState(false)
 
-    const file = getRecordingFile(audioTrack?.fileName)
+    const { source: file, error } = useRecordingSource(audioTrack.fileName)
     const player = useAudioPlayer(file);
 
 
@@ -43,9 +42,10 @@ export const AudioPlayer = ({audioTrack} : AudioPlayerProps) => {
             {/* <div> */}
                 {/* <span>Playing: {audioTrack.name}</span> */}
                 <Text>Playing: {audioTrack.name}</Text>
+                {!!error && <Text accessibilityRole="alert">{error}</Text>}
             {/* </div> */}
             <View>
-                <Button title={status?"Stop":"Play"} onPress={()=>{status?handleStop():handlePlay(); setStatus(!status)}} />
+                <Button disabled={!file || !!error} title={status?"Stop":"Play"} onPress={()=>{status?handleStop():handlePlay(); setStatus(!status)}} />
                 {/* <button onClick={status?handleStop:handlePlay}>{status?"Stop":"Play"}</button> */}
             </View>
         </View>
