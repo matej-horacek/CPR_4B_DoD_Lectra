@@ -68,6 +68,7 @@ export default function useLessonService() {
 				);
 			}
 			if (upload && details.uploadStatus !== RecordingStatus.Uploaded) {
+				console.log("Upload");
 				const uploadedRecording = await recordingService.uploadRecording(
 					recordingId,
 					title
@@ -77,6 +78,7 @@ export default function useLessonService() {
 				recording.id = uploadedRecording.id;
 				recording.remotePath = uploadedRecording.filePath;
 				didUpload = true;
+				console.log("Uploaded");
 			}
 
 			const existingLesson = await database.getLessonByRecordingId(resolvedRecordingId);

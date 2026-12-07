@@ -14,14 +14,27 @@ interface FolderCardProps {
 	folder: Folder;
 	onFolderPress?: (folder: Folder) => void;
 	onFolderMenuPress?: (folder: Folder) => void;
+	selectionMode?: boolean;
+	selected?: boolean;
 }
 
-export function FolderCard({folder, onFolderPress, onFolderMenuPress}: FolderCardProps) {
+export function FolderCard({
+	folder,
+	onFolderPress,
+	onFolderMenuPress,
+	selectionMode = false,
+	selected = false,
+}: FolderCardProps) {
 	return (
-		<View className="basis-[45%] grow overflow-hidden rounded-[10px] border border-[#26262d] bg-[#1a1b20]">
+		<View
+			className={`basis-[45%] grow overflow-hidden rounded-[10px] border bg-[#1a1b20] ${
+				selectionMode && selected ? "border-[#aaa7ff]" : "border-[#26262d]"
+			}`}
+		>
 			<Pressable
-				accessibilityRole="button"
-				accessibilityLabel={`${folder.name}, ${folder.fileCount} files, ${folder.duration}`}
+				accessibilityRole={selectionMode ? "checkbox" : "button"}
+				accessibilityState={selectionMode ? {checked: selected} : undefined}
+				accessibilityLabel={`${folder.name}, ${folder.fileCount} files, ${folder.duration}${selectionMode && selected ? ", selected" : ""}`}
 				disabled={!onFolderPress}
 				onPress={() => onFolderPress?.(folder)}
 				className="min-h-[108px] p-[13px] active:opacity-65"
@@ -39,6 +52,11 @@ export function FolderCard({folder, onFolderPress, onFolderMenuPress}: FolderCar
 						<View className="absolute -top-[3px] -left-[1.3px] h-[4px] w-[7px] rounded-t-[2px] border-t-[1.3px] border-r-[1.3px] border-l-[1.3px] border-[--folder-color] bg-[--folder-icon-background]" />
 					</View>
 				</View>
+				{selectionMode && selected ? (
+					<View className="absolute top-3 right-3 h-5 w-5 items-center justify-center rounded-full bg-[#aaa7ff]">
+						<Text className="text-[12px] font-bold text-[#17181c]">✓</Text>
+					</View>
+				) : null}
 				<Text className="mb-[5px] text-[13px] leading-[18px] font-medium text-[#f5f5f7]">
 					{folder.name}
 				</Text>
