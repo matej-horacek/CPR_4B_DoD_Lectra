@@ -89,15 +89,15 @@ export default function EditLessonPage({lessonId, subjectId}: EditLessonPageProp
 		};
 	}, [database, selectedSubjectId]);
 
-	const saveLesson = async (transcribeAfterSave: boolean) => {
+	const saveLesson = async (transcribeAfterSave: boolean): Promise<boolean> => {
 		const cleanTitle = title.trim();
 		if (!cleanTitle) {
 			setSaveError("Enter a lesson name.");
-			return;
+			return false;
 		}
 		if (selectedSubjectId == null) {
 			setSaveError("Choose a folder for this lesson.");
-			return;
+			return false;
 		}
 
 		setIsSaving(true);
@@ -150,6 +150,7 @@ export default function EditLessonPage({lessonId, subjectId}: EditLessonPageProp
 					recordingToUpload,
 					true
 				);
+
 				console.log("Created");
 			}
 
@@ -179,9 +180,12 @@ export default function EditLessonPage({lessonId, subjectId}: EditLessonPageProp
 					`Lesson saved, but transcription could not be started: ${getErrorMessage(error)}`
 				:	getErrorMessage(error)
 			);
+			return false;
 		} finally {
 			setIsSaving(false);
 		}
+
+		return true;
 	};
 
 	const canSave =
@@ -330,7 +334,12 @@ export default function EditLessonPage({lessonId, subjectId}: EditLessonPageProp
 						<Pressable
 							accessibilityRole="button"
 							disabled={!canSave}
-							onPress={() => void saveLesson(false)}
+							onPress={async () => {
+								const res = await saveLesson(true);
+								if (res) {
+									await router.dismissAll();
+								}
+							}}
 							className="min-h-[52px] items-center justify-center rounded-[10px] bg-[#ededf0] px-4 py-3 active:opacity-70 disabled:opacity-40"
 						>
 							<Text className="text-[15px] font-semibold text-[#17181c]">
@@ -340,7 +349,12 @@ export default function EditLessonPage({lessonId, subjectId}: EditLessonPageProp
 						<Pressable
 							accessibilityRole="button"
 							disabled={!canSave}
-							onPress={() => void saveLesson(true)}
+							onPress={async () => {
+								const res = await saveLesson(true);
+								if (res) {
+									await router.dismissAll();
+								}
+							}}
 							className="min-h-[52px] items-center justify-center rounded-[10px] border border-[#7774c9] bg-[#29283b] px-4 py-3 active:opacity-70 disabled:opacity-40"
 						>
 							<Text className="text-[15px] font-semibold text-[#d3d1ff]">

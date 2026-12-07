@@ -15,6 +15,17 @@ export default function Layout() {
 	return (
 		<SQLiteProvider
 			databaseName="lectra.db"
+			// onInit={async (sqlite) => {
+			// 	const tables = await sqlite.getAllAsync<{name: string}>(
+			// 		"SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+			// 	);
+			// 	await sqlite.execAsync("PRAGMA foreign_keys = OFF;");
+			// 	for (const t of tables) {
+			// 		await sqlite.execAsync(`DROP TABLE IF EXISTS "${t.name}";`);
+			// 	}
+			// 	await sqlite.execAsync("PRAGMA foreign_keys = ON;");
+			// 	await new Database(sqlite).initialize();
+			// }}
 			onInit={async (sqlite) => {
 				await new Database(sqlite).initialize();
 			}}
