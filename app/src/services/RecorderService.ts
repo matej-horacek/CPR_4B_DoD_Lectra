@@ -1,5 +1,5 @@
 import { RecordingStatus } from "@/enum/RecordingStatus";
-import { saveRecording } from "@/utils/StoreFile";
+import { createRecordingName, saveRecording } from "@/utils/StoreFile";
 import {
     AudioModule,
     RecordingOptions,
@@ -79,7 +79,7 @@ export function useRecorderService() {
 
 			try {
 				const id = await db.createRecording(path, length, RecordingStatus.NotUploaded);
-				await db.createLesson(null, "Lesson title", id);
+				await db.createLesson(null, createRecordingName(), id);
 			} catch (e) {
 				console.log(e);
 				throw new Error("Failed to store the recording in the database");

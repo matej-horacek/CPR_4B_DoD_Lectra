@@ -1,5 +1,7 @@
 import { RecordingStatus } from "@/enum/RecordingStatus";
 import type { Recording } from "@/models/Recording";
+import { getRecordingFile } from "@/utils/StoreFile";
+import { AxiosError } from "axios";
 import { File } from "expo-file-system";
 import { api } from "../../api/axios";
 import { useDatabase } from "../../hooks/useDatabase";
@@ -21,11 +23,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null;
 }
 
-function parseOptionalId(
-	value: unknown,
-	field: string,
-	index: number
-): number | null | undefined {
+function parseOptionalId(value: unknown, field: string, index: number): number | null | undefined {
 	if (value === undefined || value === null) return value;
 	const id = Number(value);
 	if (!Number.isSafeInteger(id) || id <= 0) {
@@ -101,36 +99,40 @@ function useRecordingService() {
 		}
 		if (!details.filePath) throw new Error("Recording file path is required for upload");
 
-		const file = new File(details.filePath);
+		console.log("Load");
+		const expoFile = getRecordingFile(details.filePath);
+		const file = new File(expoFile?.uri ?? "");
 		if (!file.exists) throw new Error(`Recording file does not exist: ${details.filePath}`);
 
 		const title =
-			titleOverride === undefined
-				? details.title?.trim() || file.name
-				: titleOverride.trim();
+			titleOverride === undefined ? details.title?.trim() || file.name : titleOverride.trim();
 		if (!title) throw new Error("Recording title cannot be empty");
+
+		console.log("Loaded");
 
 		const beforeUpload = await getAllRecordings();
 		const previousIds = new Set(beforeUpload.map(({id}) => id));
 		const formData = new FormData();
 		formData.append("file", file);
 		formData.append("Title", title);
-		if (details.subjectId != null) {
-			formData.append("SubjectId", String(details.subjectId));
-		}
+		// if (details.subjectId != null) {
+		formData.append("SubjectId", String(details?.subjectId ?? 1));
+		// }
 
 		await database.setRecordingUploadStatus(recordingId, RecordingStatus.Pending);
 		const endpoint = `${recordingsEndpoint.replace(/\/+$/, "")}/${uploadEndpoint.replace(/^\/+/, "")}`;
 		try {
+			console.log("Send");
 			await api.post(endpoint, formData);
+			console.log(api);
 		} catch (error) {
 			await database.setRecordingUploadStatus(recordingId, RecordingStatus.Failed);
+			console.log(JSON.stringify((error as AxiosError).config));
+
 			throw error;
 		}
 
-		const newlyUploaded = (await getAllRecordings()).filter(
-			({id}) => !previousIds.has(id)
-		);
+		const newlyUploaded = (await getAllRecordings()).filter(({id}) => !previousIds.has(id));
 		if (newlyUploaded.length !== 1) {
 			throw new Error(
 				`Upload succeeded, but expected one new recording and found ${newlyUploaded.length}`
