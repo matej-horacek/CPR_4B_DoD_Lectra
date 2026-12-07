@@ -8,6 +8,7 @@ export interface Folder {
   duration: string;
   color: string;
   iconBackground: string;
+  detailsUnavailable?: boolean;
 }
 
 interface FoldersProps {
@@ -55,7 +56,11 @@ export function Folders({
           >
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`${folder.name}, ${folder.fileCount} files, ${folder.duration}`}
+              accessibilityLabel={
+                folder.detailsUnavailable
+                  ? folder.name
+                  : `${folder.name}, ${folder.fileCount} files, ${folder.duration}`
+              }
               disabled={!onFolderPress}
               onPress={() => onFolderPress?.(folder)}
               className="min-h-[108px] p-[13px] active:opacity-65"
@@ -70,17 +75,16 @@ export function Folders({
                   className="mt-[2px] h-[10px] w-[13px] rounded-[1.5px] border-[1.3px] border-[--folder-color]"
                   style={vars({ "--folder-color": folder.color })}
                 >
-                  <View
-                    className="absolute -top-[3px] -left-[1.3px] h-[4px] w-[7px] rounded-t-[2px] border-t-[1.3px] border-r-[1.3px] border-l-[1.3px] border-[--folder-color] bg-[--folder-icon-background]"
-                  />
+                  <View className="absolute -top-[3px] -left-[1.3px] h-[4px] w-[7px] rounded-t-[2px] border-t-[1.3px] border-r-[1.3px] border-l-[1.3px] border-[--folder-color] bg-[--folder-icon-background]" />
                 </View>
               </View>
               <Text className="mb-[5px] text-[13px] leading-[18px] font-medium text-[#f5f5f7]">
                 {folder.name}
               </Text>
               <Text className="text-[12px] leading-[17px] text-[#9595a6]">
-                {folder.fileCount}{" "}
-                {folder.fileCount === 1 ? "file" : "files"} · {folder.duration}
+                {folder.detailsUnavailable
+                  ? "Recording details unavailable"
+                  : `${folder.fileCount} ${folder.fileCount === 1 ? "file" : "files"} · ${folder.duration}`}
               </Text>
             </Pressable>
             <Pressable
