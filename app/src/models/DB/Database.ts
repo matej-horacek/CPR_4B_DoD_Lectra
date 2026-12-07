@@ -5,6 +5,7 @@ import * as SQLite from "expo-sqlite";
 import { Recording } from "../Recording";
 import { Transcription } from "../Transcription";
 import { LessonDetailView } from "./LessonDetailView";
+import { migrateRecordingStorage } from "./migrateRecordingStorage";
 
 export type Subject = {
 	id: number;
@@ -185,6 +186,7 @@ export class Database {
 					ON DELETE SET NULL ON UPDATE CASCADE
 			);
 		`);
+		await migrateRecordingStorage(this.db);
 	}
 
 	async getSubjectOverviews() {
