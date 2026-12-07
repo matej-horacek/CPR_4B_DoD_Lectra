@@ -5,6 +5,8 @@ import * as SQLite from "expo-sqlite";
 import { Recording } from "../Recording";
 import { Transcription } from "../Transcription";
 import { LessonDetailView } from "./LessonDetailView";
+import { deleteRecordingFile } from "@/utils/StoreFile";
+import { migrateRecordingStorage } from "./migrateRecordingStorage";
 
 export type Subject = {
 	id: number;
@@ -185,6 +187,7 @@ export class Database {
 					ON DELETE SET NULL ON UPDATE CASCADE
 			);
 		`);
+		await migrateRecordingStorage(this.db);
 	}
 
 	async getSubjectOverviews() {
@@ -339,8 +342,15 @@ export class Database {
 	async deleteLesson(id: number): Promise<void> {
 		const lesson = await this.getLesson(id);
 		if (!lesson) return;
+		const recording = await this.db.getFirstAsync<{ filePath: string | null }>(
+			`SELECT file_path AS filePath FROM recordings WHERE id = ?1`, lesson.recordingId
+		);
 		await this.db.runAsync(`DELETE FROM lessons WHERE id = ?1`, id);
 		await this.db.runAsync(`DELETE FROM recordings WHERE id = ?1`, lesson.recordingId);
+		if (recording?.filePath) {
+			try { await deleteRecordingFile(recording.filePath); }
+			catch (cause) { console.warn("Could not clean up stored recording audio:", cause); }
+		}
 	}
 
 	async getLessonDetails(ids: number[]): Promise<LessonDetail[]> {

@@ -6,8 +6,6 @@ import { StatusBar } from "expo-status-bar";
 
 export { ErrorBoundary } from "expo-router";
 
-export const unstable_settings = {anchor: "index"};
-
 export default function Layout() {
   return (
     <SQLiteProvider
@@ -18,7 +16,7 @@ export default function Layout() {
     >
       <StatusBar style="light" />
       <Tabs
-        backBehavior="initialRoute"
+        backBehavior="history"
         screenOptions={{
           headerStyle: {backgroundColor: "#111215"},
           headerTintColor: "#f5f5f7",
@@ -35,6 +33,7 @@ export default function Layout() {
       >
         <Tabs.Screen name="index" options={{title: "Record"}} />
         <Tabs.Screen name="files" options={{title: "Recorded files"}} />
+        <Tabs.Screen name="recordings/[id]" options={{title: "Transcript", headerShown: false, tabBarButton: () => null, tabBarItemStyle: {display: "none"}, tabBarStyle: {display: "none"}}} />
       </Tabs>
     </SQLiteProvider>
   );

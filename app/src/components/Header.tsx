@@ -1,11 +1,13 @@
-import { Text, View } from "react-native";
+import { Pressable, Text, TextInput, View } from "react-native";
 
 interface HeaderProps {
   title?: string;
   avatarInitial?: string;
+  search?: string;
+  onSearchChange?: (value: string) => void;
 }
 
-/** Visual header preview; search, filters, and avatar have no actions yet. */
+/** Shared brand header with an optional controlled recording search. */
 const waveHeightClasses = [
   "h-[6px]",
   "h-3",
@@ -13,15 +15,12 @@ const waveHeightClasses = [
   "h-[10px]",
   "h-[5px]",
 ];
-const filterKnobPositionClasses = [
-  "left-[3px]",
-  "left-2",
-  "left-[5px]",
-];
 
 export function Header({
   title = "VoiceFlow",
   avatarInitial = "A",
+  search = "",
+  onSearchChange,
 }: HeaderProps) {
   return (
     <View className="mb-3 w-full max-w-[440px] self-center bg-[#111215]">
@@ -66,27 +65,22 @@ export function Header({
             <View className="h-[11px] w-[11px] rounded-[6px] border-[1.7px] border-[#9393a6]" />
             <View className="absolute top-[11px] left-2 h-[1.7px] w-[7px] rotate-45 rounded-[1px] bg-[#9393a6]" />
           </View>
-          <Text
-            numberOfLines={1}
-            className="flex-1 text-[13px] text-[#6f707e]"
-          >
-            Search transcripts, speakers, tags...
-          </Text>
-          <View
-            className="h-4 w-[15px] justify-center gap-1"
-            accessibilityLabel="Filters"
-          >
-            {filterKnobPositionClasses.map((positionClass, index) => (
-              <View
-                key={index}
-                className="relative h-[1.3px] w-[14px] bg-[#9393a6]"
-              >
-                <View
-                  className={`absolute -top-0.5 h-[5px] w-[2px] rounded-[1px] bg-[#9393a6] ${positionClass}`}
-                />
-              </View>
-            ))}
-          </View>
+          <TextInput
+            accessibilityLabel="Search recordings"
+            placeholder="Search recordings, transcripts..."
+            placeholderTextColor="#6f707e"
+            value={search}
+            onChangeText={onSearchChange}
+            editable={!!onSearchChange}
+            autoCorrect={false}
+            className="min-h-11 flex-1 text-[13px] text-[#ededf0]"
+          />
+          {!!search && (
+            <Pressable accessibilityRole="button" accessibilityLabel="Clear search"
+              onPress={() => onSearchChange?.("")} className="h-11 w-8 items-center justify-center">
+              <Text className="text-lg text-[#9393a6]">×</Text>
+            </Pressable>
+          )}
         </View>
       </View>
     </View>

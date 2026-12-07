@@ -63,19 +63,20 @@ export class RecordingService {
 			throw Error("Failed to store recording: Temporary recording URI doesn't exist");
 		}
 
+		let path: string;
 		try {
-			const path = await saveRecording(this.audioRecorder.uri);
-			console.log(path);
-			console.log(length);
+			path = await saveRecording(this.audioRecorder.uri);
+		} catch (cause) {
+			const detail = cause instanceof Error ? cause.message : String(cause);
+			throw new Error(`Failed to save the recording file: ${detail}`, { cause });
+		}
 
-			try {
-				const id = await this.db.createRecording(path, length, RecordingStatus.NotUploaded);
-				await this.db.createLesson(null, "Lesson title", id);
-			} catch {
-				throw new Error("Failed to store the recording in the database");
-			}
-		} catch {
-			throw new Error("Failed to save the recording in the non-volatile storage");
+		try {
+			const id = await this.db.createRecording(path, length, RecordingStatus.NotUploaded);
+			await this.db.createLesson(null, "Lesson title", id);
+		} catch (cause) {
+			const detail = cause instanceof Error ? cause.message : String(cause);
+			throw new Error(`Failed to save the recording in the database: ${detail}`, { cause });
 		}
 	}
 
