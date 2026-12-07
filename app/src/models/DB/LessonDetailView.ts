@@ -1,10 +1,9 @@
+import type { RecordingStatus } from "@/enum/RecordingStatus";
+
 export type LessonDetailView = {
 	lessonId: number;
 	subjectId: number | null;
 	recordingId: number;
-	transcriptionId: number | null;
-	notesId: number | null;
-	summaryId: number | null;
 	title: string;
 	status: "recorded" | "processing" | "done" | "error";
 	errorMessage: string | null;
@@ -12,11 +11,13 @@ export type LessonDetailView = {
 	updatedAt: string;
 
 	recordingFilePath: string | null;
+	recordingRemotePath: string | null;
 	recordingDurationMs: number;
-	recordingUploadStatus: "pending" | "uploaded" | "failed";
+	recordingUploadStatus: RecordingStatus;
 	recordingCreatedAt: string;
 
 	transcriptionIdResult: number | null;
+	transcriptionFilePath: string | null;
 	transcriptionText: string | null;
 	transcriptionStatus: string | null;
 	transcriptionErrorMessage: string | null;
