@@ -14,7 +14,7 @@ namespace api.Controllers
     public class SummaryControllerGemini : ControllerBase
     {
         private readonly AppDbContext _dbContext;
-        private readonly IConfiguration _config;
+        //private readonly IConfiguration _config;
 
         public SummaryControllerGemini(
             IWhisperClient whisperClient,

@@ -27,9 +27,24 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
     // Clear known networks/proxies so it trusts your Docker/reverse-proxy network
-    options.KnownNetworks.Clear();
+    options.KnownIPNetworks.Clear();
     options.KnownProxies.Clear();
 });
+var myAllowSpecificOrigins = "_myAllowSpecificOrigins";
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy(name: myAllowSpecificOrigins,
+        policy =>
+        {
+            policy.AllowAnyOrigin()// Replace with your frontend URL
+                  .AllowAnyHeader()
+                  .AllowAnyMethod();
+                  //.AllowCredentials(); // Only include if your frontend sends cookies/auth credentials
+        });
+});
+
+
 builder.Services.AddScoped<RecordingService>();
 builder.Services.AddScoped<SubjectService>();
 builder.Services.AddScoped<AuthService>();
@@ -111,6 +126,7 @@ builder.Services.AddOpenApi(o => o.AddDocumentTransformer((doc, _, _) =>
 var app = builder.Build();
 
 app.UseForwardedHeaders();
+app.UseCors(myAllowSpecificOrigins);
 
 using (var scope = app.Services.CreateScope())
 {
