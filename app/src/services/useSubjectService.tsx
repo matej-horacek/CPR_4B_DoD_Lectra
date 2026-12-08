@@ -73,7 +73,7 @@ function useSubjectService() {
 			const existing = await getRemoteSubjects();
 			const previousIds = new Set(existing.map(({id}) => id));
 			console.log("Update remote");
-			api.post(subjectsEndpoint, null, {params: {name: cleanName}});
+			await api.post(subjectsEndpoint, null, {params: {name: cleanName}});
 
 			console.log("Get remote");
 			const updated = await getRemoteSubjects();
