@@ -1,12 +1,12 @@
-﻿using System.Text;
-using Anthropic;
+﻿using Anthropic;
 using Anthropic.Models.Messages;
 using Microsoft.AspNetCore.Mvc;
+using System.Text;
 
 namespace api.Controllers
 {
-    [ApiController, Route("summary")]
-    public class SummaryController : ControllerBase
+    [ApiController, Route("summary-claude")]
+    public class SummaryControllerClaude : ControllerBase
     {
         [HttpPost]
         public async Task<IActionResult> Summarize([FromForm] IFormFile file)
@@ -20,7 +20,6 @@ namespace api.Controllers
 
             // Initialize Claude
             var client = new AnthropicClient();
-
             // Construct the request
             var parameters = new MessageCreateParams
             {

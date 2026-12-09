@@ -1,5 +1,6 @@
-services:
+services:  
   api:
+    container_name: lectora-api
     image: cpr-api:dev
     build:
       context: ./api
@@ -13,21 +14,56 @@ services:
       - ./data:/var/recordings
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      POSTGRES_HOST: postgres
+
+      POSTGRES_HOST: lectora-postgres
       POSTGRES_PORT: 5432
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: ${POSTGRES_DB:-lectora}
+
       JWT_ISSUER: ${JWT_ISSUER:-lectora-api}
       JWT_AUDIENCE: ${JWT_AUDIENCE:-lectora-app}
       JWT_SECRET: ${JWT_SECRET:-dev-only-insecure-jwt-signing-key-change-me-0123456789}
+      WHISPER_URL: http://lectora-whisper:8000
+      API_CALLBACK_BASE_URL: http://lectora-api:8080
       JWT_EXPIRES_MINUTES: ${JWT_EXPIRES_MINUTES:-60}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?ANTHROPIC_API_KEY must be set in .env}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:?GEMINI_API_KEY must be set in .env}
     depends_on:
       postgres:
         condition: service_healthy
+      whisper:
+        condition: service_started
+    networks:
+      - lectora-db
+
+  whisper:
+    container_name: lectora-whisper
+    image: cpr-whisper:dev
+    build:
+      context: ./whisper
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${WHISPER_PORT:-8000}:8000"
+    volumes:
+      - ./whisper/models:/models
+    environment:
+      OMP_NUM_THREADS: "4"
+      WHISPER_MODEL: "auto"
+    networks:
+      - lectora-db
+
+  convert:
+    build:
+      context: ./whisper/convert
+    profiles: ["setup"]
+    user: "${HOST_UID:-0}:${HOST_GID:-0}"
+    volumes:
+      - ./whisper/models:/models
 
   postgres:
+    container_name: lectora-postgres
     image: postgres:17
     restart: unless-stopped
     environment:
@@ -43,6 +79,12 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - lectora-db
 
 volumes:
   postgres_data:
+
+networks:
+  lectora-db:
+    driver: bridge

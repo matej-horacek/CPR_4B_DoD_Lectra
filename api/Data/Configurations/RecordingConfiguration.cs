@@ -11,8 +11,8 @@ public class RecordingConfiguration : IEntityTypeConfiguration<Recording>
         builder.HasKey(e => e.Id);
         builder.Property(e => e.Title).IsRequired().HasMaxLength(200);
         builder.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
-        builder.HasIndex(e => e.FilePath).IsUnique();
-        builder.HasIndex(e => e.NotePath).IsUnique();
+        builder.HasIndex(e => e.RecordingPath).IsUnique();
+        builder.HasIndex(e => e.TranscriptPath).IsUnique();
 
         builder.HasOne(e => e.User)
             .WithMany()

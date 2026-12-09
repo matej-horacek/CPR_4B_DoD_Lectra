@@ -18,10 +18,32 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
       JWT_EXPIRES_MINUTES: ${JWT_EXPIRES_MINUTES:-60}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?ANTHROPIC_API_KEY must be set in .env}
+      WHISPER_URL: http://whisper:8000
     depends_on:
       postgres:
         condition: service_healthy
+      whisper:
+        condition: service_started
     restart: unless-stopped
+
+  whisper:
+    image: cpr-whisper:prod
+    build:
+      context: ./whisper
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    volumes:
+      - ./whisper/models:/models
+    environment:
+      OMP_NUM_THREADS: "4"
+      WHISPER_MODEL: "auto"
+
+  convert:
+    build:
+      context: ./whisper/convert
+    profiles: ["setup"]
+    volumes:
+      - ./whisper/models:/models
 
   postgres:
     image: postgres:17

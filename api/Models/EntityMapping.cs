@@ -11,8 +11,8 @@ public static class EntityMapping
             recording.UserId,
             recording.SubjectId,
             recording.Title,
-            recording.FilePath,
-            recording.NotePath,
+            recording.RecordingPath,
+            recording.TranscriptPath,
             recording.CreatedAt
         );
     }

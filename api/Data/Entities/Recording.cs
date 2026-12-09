@@ -6,8 +6,9 @@ public class Recording
     public int? UserId { get; set; }
     public int SubjectId { get; set; }
     public string Title { get; set; } = null!;
-    public string FilePath { get; set; } = null!;
-    public string? NotePath { get; set; }
+    public string RecordingPath { get; set; } = null!;
+    public string? TranscriptPath { get; set; }
+    public string? NotesPath { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 
     public User? User { get; set; }
