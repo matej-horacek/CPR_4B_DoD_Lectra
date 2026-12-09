@@ -19,6 +19,7 @@ namespace api.Controllers
         private readonly RecordingService _recordingService;
 
         public static string RecordingsDirectory => Path.Combine("/var/recordings");
+        public static string FilePath(string name) => Path.Combine(RecordingsDirectory, name);
 
         public RecordingController(
             IWhisperClient whisperClient,
