@@ -17,6 +17,7 @@ namespace api.Controllers
         private readonly IConfiguration _config;
         private readonly ILogger<RecordingController> _logger;
         private readonly RecordingService _recordingService;
+        private readonly SubjectService _subjectService;
 
         public static string RecordingsDirectory => Path.Combine("/var/recordings");
 
@@ -25,6 +26,7 @@ namespace api.Controllers
             AppDbContext dbContext,
             IConfiguration config,
             RecordingService recordingService,
+            SubjectService subjectService,
             ILogger<RecordingController> logger)
         {
            
@@ -33,6 +35,7 @@ namespace api.Controllers
             _dbContext = dbContext;
             _config = config;
             _recordingService = recordingService;
+            _subjectService = subjectService;
             _logger = logger;
 /*
             var directory = Path.Combine("/var/recordings");
@@ -64,6 +67,8 @@ namespace api.Controllers
         {
             if (file == null || file.Length == 0)
                 return BadRequest("No audio file provided.");
+            
+            await _subjectService.EnsureOwnedAsync(request.SubjectId, User.GetUserId(), ct);
 
             var id = Guid.CreateVersion7();
             var ext = Path.GetExtension(file.FileName);
@@ -141,6 +146,8 @@ namespace api.Controllers
             var recording = await _recordingService.GetRecordingByIdAsync(id, ct);
             if (recording is null)
                 return NotFound();
+
+            await _subjectService.EnsureOwnedAsync(newSubjectId, User.GetUserId(), ct);
 
             recording.SubjectId = newSubjectId;
             await _recordingService.UpdateRecordingAsync(recording, ct);

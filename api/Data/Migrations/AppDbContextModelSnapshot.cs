@@ -219,12 +219,16 @@ namespace api.Data.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("name");
 
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
                     b.HasKey("Id")
                         .HasName("pk_subjects");
 
-                    b.HasIndex("Name")
+                    b.HasIndex("UserId", "Name")
                         .IsUnique()
-                        .HasDatabaseName("ix_subjects_name");
+                        .HasDatabaseName("ix_subjects_user_id_name");
 
                     b.ToTable("subjects", (string)null);
                 });
@@ -382,6 +386,18 @@ namespace api.Data.Migrations
                         .HasConstraintName("fk_recordings_users_user_id");
 
                     b.Navigation("Subject");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("api.Data.Entities.Subject", b =>
+                {
+                    b.HasOne("api.Data.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_subjects_users_user_id");
 
                     b.Navigation("User");
                 });

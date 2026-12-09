@@ -10,6 +10,11 @@ public class SubjectConfiguration : IEntityTypeConfiguration<Subject>
     {
         builder.HasKey(e => e.Id);
         builder.Property(e => e.Name).IsRequired().HasMaxLength(200);
-        builder.HasIndex(e => e.Name).IsUnique();
+        builder.HasIndex(e => new { e.UserId, e.Name }).IsUnique();
+
+        builder.HasOne(e => e.User)
+            .WithMany()
+            .HasForeignKey(e => e.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }
