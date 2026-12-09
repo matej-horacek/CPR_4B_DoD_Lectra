@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace api.Controllers
 {
     [ApiController, Route("recordings"), Authorize]
-    public class RecordingController(RecordingService recordingService) : Controller
+    public class RecordingController(RecordingService recordingService, SubjectService subjectService) : Controller
     {
         [HttpPost]
         [Route("upload")]
@@ -16,6 +16,8 @@ namespace api.Controllers
             CancellationToken ct
         )
         {
+            await subjectService.EnsureOwnedAsync(request.SubjectId, User.GetUserId(), ct);
+
             var id = Guid.CreateVersion7();
 
             var directory = Path.Combine("/var/recordings");
@@ -89,6 +91,8 @@ namespace api.Controllers
             var recording = await recordingService.GetRecordingByIdAsync(id, ct);
             if (recording is null)
                 return NotFound();
+
+            await subjectService.EnsureOwnedAsync(newSubjectId, User.GetUserId(), ct);
 
             recording.SubjectId = newSubjectId;
             await recordingService.UpdateRecordingAsync(recording, ct);
