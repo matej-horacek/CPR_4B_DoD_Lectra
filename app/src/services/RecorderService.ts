@@ -1,4 +1,5 @@
 import { RecordingStatus } from "@/enum/RecordingStatus";
+import { saveRecordingPeaks } from "@/utils/AudioPeaks";
 import { createRecordingName, saveRecording } from "@/utils/StoreFile";
 import {
     AudioModule,
@@ -8,9 +9,11 @@ import {
     useAudioRecorder,
 } from "expo-audio";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert } from "react-native";
 import { useDatabase } from "../../hooks/useDatabase";
+
+const PEAK_SAMPLE_INTERVAL_MS = 100;
 
 export function useRecorderService() {
 	const recordingOptions: RecordingOptions = {
@@ -26,6 +29,19 @@ export function useRecorderService() {
 
 	const db = useDatabase();
 	const audioRecorder = useAudioRecorder(recordingOptions);
+
+	// Microphone levels (dB) of the current recording, saved with it for the waveform.
+	const meterSamples = useRef<number[]>([]);
+	useEffect(() => {
+		if (!isRecording) return;
+		const interval = setInterval(() => {
+			const status = audioRecorder.getStatus();
+			if (status.isRecording && status.metering != null) {
+				meterSamples.current.push(status.metering);
+			}
+		}, PEAK_SAMPLE_INTERVAL_MS);
+		return () => clearInterval(interval);
+	}, [audioRecorder, isRecording]);
 
 	const startRecording = async () => {
 		if (isRecording) {
@@ -45,6 +61,7 @@ export function useRecorderService() {
 			});
 			await audioRecorder.prepareToRecordAsync();
 			await audioRecorder.record();
+			meterSamples.current = [];
 			setStartTime(Date.now());
 			setIsRecording(true);
 		} else {
@@ -76,6 +93,12 @@ export function useRecorderService() {
 			const path = await saveRecording(audioRecorder.uri);
 			console.log(path);
 			console.log(length);
+			try {
+				await saveRecordingPeaks(path, meterSamples.current);
+			} catch (e) {
+				// The waveform falls back to plain bars; the recording itself is fine.
+				console.log("Failed to save recording levels", e);
+			}
 
 			try {
 				const id = await db.createRecording(path, length, RecordingStatus.NotUploaded);

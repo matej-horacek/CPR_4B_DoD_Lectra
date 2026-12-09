@@ -2,7 +2,7 @@ import { RecordingStatus } from "@/enum/RecordingStatus";
 import type { Recording } from "@/models/Recording";
 import { getRecordingFile } from "@/utils/StoreFile";
 import { AxiosError } from "axios";
-import { File } from "expo-file-system";
+import { Platform } from "react-native";
 import { api } from "../../api/axios";
 import { useDatabase } from "../../hooks/useDatabase";
 
@@ -99,21 +99,50 @@ function useRecordingService() {
 		}
 		if (!details.filePath) throw new Error("Recording file path is required for upload");
 
-		console.log("Load");
-		const expoFile = getRecordingFile(details.filePath);
-		const file = new File(expoFile?.uri ?? "");
-		if (!file.exists) throw new Error(`Recording file does not exist: ${details.filePath}`);
+		const fallbackFileName = `recording-${recordingId}.m4a`;
+		const formData = new FormData();
+		let defaultTitle = fallbackFileName;
+		if (Platform.OS === "web") {
+			const response = await fetch(details.filePath);
+			if (!response.ok) {
+				throw new Error(
+					`Unable to load recording from browser storage: ${details.filePath}`
+				);
+			}
+			const blob = await response.blob();
+			if (blob.size === 0) {
+				throw new Error(`Recording file is empty: ${details.filePath}`);
+			}
+			const mimeType = blob.type.split(";")[0].toLowerCase();
+			const extensionByMimeType: Record<string, string> = {
+				"audio/mp4": "m4a",
+				"audio/ogg": "ogg",
+				"audio/wav": "wav",
+				"audio/webm": "webm",
+				"audio/x-wav": "wav",
+			};
+			const extension = extensionByMimeType[mimeType] ?? "webm";
+			const webFileName = `recording-${recordingId}.${extension}`;
+			defaultTitle = webFileName;
+			formData.append("file", blob, webFileName);
+		} else {
+			const expoFile = getRecordingFile(details.filePath);
+			if (!expoFile) throw new Error(`Recording file does not exist: ${details.filePath}`);
+			const {File} = await import("expo-file-system");
+			const file = new File(expoFile.uri);
+			if (!file.exists) throw new Error(`Recording file does not exist: ${details.filePath}`);
+			defaultTitle = file.name;
+			formData.append("file", file);
+		}
 
 		const title =
-			titleOverride === undefined ? details.title?.trim() || file.name : titleOverride.trim();
+			titleOverride === undefined ?
+				details.title?.trim() || defaultTitle
+			:	titleOverride.trim();
 		if (!title) throw new Error("Recording title cannot be empty");
-
-		console.log("Loaded");
 
 		const beforeUpload = await getAllRecordings();
 		const previousIds = new Set(beforeUpload.map(({id}) => id));
-		const formData = new FormData();
-		formData.append("file", file);
 		formData.append("Title", title);
 		// if (details.subjectId != null) {
 		formData.append("SubjectId", String(details?.subjectId ?? 1));
@@ -139,12 +168,17 @@ function useRecordingService() {
 			);
 		}
 
+		// await database.stashUnuploadedRecordings();
+
 		const uploadedRecording = newlyUploaded[0];
 		await database.updateUploadedRecording(
 			recordingId,
 			uploadedRecording.id,
 			uploadedRecording.filePath
 		);
+
+		// await database.restoreStashedRecordings();
+
 		return uploadedRecording;
 	};
 

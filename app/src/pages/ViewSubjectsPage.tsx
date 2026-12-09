@@ -3,6 +3,7 @@ import "@/assets/css/main.css";
 import { FolderCard } from "@/components/FolderCard";
 import { Folder, Folders } from "@/components/Folders";
 import { CreateFolderOverlay } from "@/components/mobile/SelectFolder/CreateFolderOverlay";
+import { UnsortedLessons } from "@/components/UnsortedLessons";
 import useSubjectService from "@/services/useSubjectService";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
@@ -86,10 +87,10 @@ export default function ViewSubjectsPage() {
 		// }
 		setSaving(true);
 		try {
-			await subjectService.createSubject(value, "#27282d");
+			await subjectService.createSubject(value, "#c4c5cb");
 			setShowCreateFolder(false);
 		} catch (e) {
-			setError(e as string);
+			setError(e instanceof Error ? e.message : "Could not create the folder.");
 		}
 		setSaving(false);
 	}
@@ -103,28 +104,27 @@ export default function ViewSubjectsPage() {
 		iconBackground: "#27282d",
 	});
 
+	// Runs when the folders reload; it used to run after every render, flooding the database.
 	useEffect(() => {
 		let isActive = true;
 
 		async function getLessons() {
-			if (!isActive) {
-				return;
-			}
 			const lessons = await database.getUncategorizedLessons();
-			let length = 0;
-			lessons.forEach((x) => (length += x.recording.durationMs));
-			const tmp = {...recentsFolder};
-			tmp.fileCount = lessons.length;
-			tmp.duration = `${length / 60000} min`;
-			setRecentsFolder(tmp);
+			if (!isActive) return;
+			const length = lessons.reduce((total, x) => total + x.recording.durationMs, 0);
+			setRecentsFolder((current) => ({
+				...current,
+				fileCount: lessons.length,
+				duration: `${Math.round(length / 60000)} min`,
+			}));
 		}
 
-		getLessons();
+		getLessons().catch(() => {});
 
 		return () => {
 			isActive = false;
 		};
-	});
+	}, [database, loadAttempt, showCreateFolder]);
 
 	return (
 		<>
@@ -160,6 +160,7 @@ export default function ViewSubjectsPage() {
 						/>
 					))}
 				</Folders>
+				<UnsortedLessons onLessonMoved={() => setLoadAttempt((attempt) => attempt + 1)} />
 				{!ready && (
 					<Text
 						className="px-[16px] text-center text-[#ededf0]"
