@@ -40,7 +40,6 @@ namespace api.Controllers
         [HttpPost]
         public async Task<IActionResult> Summarize([FromQuery] int recordingId, [FromQuery] string model, [FromQuery] bool? forceNew)
         {
-            
             var recording = _dbContext.Recordings.FirstOrDefault(q => q.Id == recordingId && q.UserId == User.GetUserId());
             if(recording == null)
                 return BadRequest("No recording with this id exists, or the user doesn't own it.");
@@ -359,27 +358,27 @@ namespace api.Controllers
                         SpeakerVoiceConfigs =
                         [
                             new SpeakerVoiceConfig
-                    {
-                        Speaker = "Alex",
-                        VoiceConfig = new VoiceConfig
-                        {
-                            PrebuiltVoiceConfig = new PrebuiltVoiceConfig
                             {
-                                VoiceName = "Puck" // Upbeat, curious voice
-                            }
-                        }
-                    },
-                    new SpeakerVoiceConfig
-                    {
-                        Speaker = "Sam",
-                        VoiceConfig = new VoiceConfig
-                        {
-                            PrebuiltVoiceConfig = new PrebuiltVoiceConfig
+                                Speaker = "Alex",
+                                VoiceConfig = new VoiceConfig
+                                {
+                                    PrebuiltVoiceConfig = new PrebuiltVoiceConfig
+                                    {
+                                        VoiceName = "Puck" // Upbeat, curious voice
+                                    }
+                                }
+                            },
+                            new SpeakerVoiceConfig
                             {
-                                VoiceName = "Kore" // Clear, grounded voice
+                                Speaker = "Sam",
+                                VoiceConfig = new VoiceConfig
+                                {
+                                    PrebuiltVoiceConfig = new PrebuiltVoiceConfig
+                                    {
+                                        VoiceName = "Kore" // Clear, grounded voice
+                                    }
+                                }
                             }
-                        }
-                    }
                         ]
                     }
                 }
