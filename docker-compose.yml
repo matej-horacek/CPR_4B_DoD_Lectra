@@ -25,6 +25,7 @@ services:
       JWT_AUDIENCE: ${JWT_AUDIENCE:-lectora-app}
       JWT_SECRET: ${JWT_SECRET:-dev-only-insecure-jwt-signing-key-change-me-0123456789}
       WHISPER_URL: http://lectora-whisper:8000
+      PIPER_URL: http://lectora-piper:8000
       API_CALLBACK_BASE_URL: http://lectora-api:8080
       JWT_EXPIRES_MINUTES: ${JWT_EXPIRES_MINUTES:-60}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?ANTHROPIC_API_KEY must be set in .env}
@@ -54,13 +55,30 @@ services:
     networks:
       - lectora-db
 
-  convert:
-    build:
-      context: ./whisper/convert
-    profiles: ["setup"]
-    user: "${HOST_UID:-0}:${HOST_GID:-0}"
-    volumes:
-      - ./whisper/models:/models
+#  piper:
+#    container_name: lectora-piper
+#    image: cpr-piper:dev
+#    build:
+#      context: ./piper
+#      dockerfile: Dockerfile
+#    restart: unless-stopped
+#    ports:
+#      - "${PIPER_PORT:-8001}:8000"
+#    volumes:
+#      - ./piper/models:/models
+#    environment:
+#      PIPER_DEFAULT_VOICE: "tom"
+#      PIPER_AUTO_DOWNLOAD: "true"
+#    networks:
+#      - lectora-db
+#
+#  convert:
+#    build:
+#      context: ./whisper/convert
+#    profiles: ["setup"]
+#    user: "${HOST_UID:-0}:${HOST_GID:-0}"
+#    volumes:
+#      - ./whisper/models:/models
 
   postgres:
     container_name: lectora-postgres

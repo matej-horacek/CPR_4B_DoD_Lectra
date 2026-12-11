@@ -20,6 +20,7 @@ namespace api.Controllers
         private readonly SubjectService _subjectService;
 
         public static string RecordingsDirectory => Path.Combine("/var/recordings");
+        public static string FilePath(string name) => Path.Combine(RecordingsDirectory, name);
 
         public RecordingController(
             IWhisperClient whisperClient,

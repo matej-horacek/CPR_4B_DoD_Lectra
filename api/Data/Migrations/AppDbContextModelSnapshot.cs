@@ -166,6 +166,10 @@ namespace api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("recording_path");
 
+                    b.Property<string>("ScriptPath")
+                        .HasColumnType("text")
+                        .HasColumnName("script_path");
+
                     b.Property<int>("SubjectId")
                         .HasColumnType("integer")
                         .HasColumnName("subject_id");

@@ -9,6 +9,7 @@ public class Recording
     public string RecordingPath { get; set; } = null!;
     public string? TranscriptPath { get; set; }
     public string? NotesPath { get; set; }
+    public string? ScriptPath { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 
     public User? User { get; set; }
