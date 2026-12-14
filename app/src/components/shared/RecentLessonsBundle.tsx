@@ -1,30 +1,47 @@
-import TranscriptionStatus from "@/enum/TranscriptionStatus";
+import { LessonListItem } from "@/components/LessonListItem";
+import { MoveToFolderSheet } from "@/components/MoveToFolderSheet";
 import { LessonDetail } from "@/models/DB/Database";
+import { type Href, useRouter } from "expo-router";
+import { useState } from "react";
 import { Text, View } from "react-native";
-import { RecentLesson } from "./RecentRecording";
 
 interface RecentLessonsBundleProps {
 	title: string;
 	lessons: LessonDetail[];
+	onLessonMoved?: (lessonId: number) => void;
 }
 
-export const RecentLessonsBundle = ({title, lessons}: RecentLessonsBundleProps) => {
+export const RecentLessonsBundle = ({title, lessons, onLessonMoved}: RecentLessonsBundleProps) => {
+	const router = useRouter();
+	const [lessonToMove, setLessonToMove] = useState<LessonDetail | null>(null);
+
 	return (
 		<View className="w-full">
-			<Text className="mb-2 self-start text-xs font-semibold tracking-wider text-violet-300">
+			<Text
+				accessibilityRole="header"
+				className="mb-3 text-[12px] font-medium tracking-[1.5px] text-[#9393a6]"
+			>
 				{title.toUpperCase()}
 			</Text>
-			<View className="gap-3">
-				{lessons.map((lesson, index) => (
-					<RecentLesson
-						key={lesson.id ?? `${lesson.title}-${index}`}
-						transcriptionState={TranscriptionStatus.NotProcessed}
-						folder={null}
-						length={lesson.recording.durationMs}
-						lessonDetail={lesson}
+			<View className="gap-[8px]">
+				{lessons.map((lesson) => (
+					<LessonListItem
+						key={lesson.id}
+						lesson={lesson}
+						onPress={() => router.push(`/lesson/${lesson.id}` as Href)}
+						onMovePress={setLessonToMove}
 					/>
 				))}
 			</View>
+			<MoveToFolderSheet
+				lesson={lessonToMove}
+				onClose={() => setLessonToMove(null)}
+				onMoved={() => {
+					const movedId = lessonToMove?.id;
+					setLessonToMove(null);
+					if (movedId != null) onLessonMoved?.(movedId);
+				}}
+			/>
 		</View>
 	);
 };

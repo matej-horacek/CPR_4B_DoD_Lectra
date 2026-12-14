@@ -1,7 +1,8 @@
 import { RecentLessonsBundle } from "@/components/shared/RecentLessonsBundle";
 import { LessonDetail } from "@/models/DB/Database";
 import { AudioModule, setAudioModeAsync } from "expo-audio";
-import { useEffect, useMemo, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, ScrollView, View } from "react-native";
 import { useDatabase } from "../../hooks/useDatabase";
 
@@ -106,7 +107,7 @@ export const RecentRecordingsPage = () => {
 		};
 	}, []);
 
-	useEffect(() => {
+	useFocusEffect(useCallback(() => {
 		let isActive = true;
 
 		async function loadRecordings() {
@@ -127,11 +128,12 @@ export const RecentRecordingsPage = () => {
 		return () => {
 			isActive = false;
 		};
-	}, [database]);
+	}, [database]));
 
 	return (
 		<ScrollView
-			className="flex p-4 pt-16 pb-24"
+			className="flex-1 bg-[#111215]"
+			contentContainerClassName="w-full max-w-[440px] self-center px-4 pt-4 pb-24"
 			nestedScrollEnabled
 		>
 			<View className="gap-5">
@@ -140,6 +142,9 @@ export const RecentRecordingsPage = () => {
 						key={group.title}
 						title={group.title}
 						lessons={group.lessons}
+						onLessonMoved={(lessonId) =>
+							setLessons((current) => current.filter((lesson) => lesson.id !== lessonId))
+						}
 					/>
 				))}
 			</View>
