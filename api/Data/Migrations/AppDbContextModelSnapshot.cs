@@ -157,18 +157,23 @@ namespace api.Data.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
 
-                    b.Property<string>("NotesPath")
-                        .HasColumnType("text")
-                        .HasColumnName("notes_path");
-
-                    b.Property<string>("RecordingPath")
+                    b.Property<string>("Extension")
                         .IsRequired()
                         .HasColumnType("text")
-                        .HasColumnName("recording_path");
+                        .HasColumnName("extension");
 
-                    b.Property<string>("ScriptPath")
+                    b.Property<string>("FileGUID")
+                        .IsRequired()
                         .HasColumnType("text")
-                        .HasColumnName("script_path");
+                        .HasColumnName("file_guid");
+
+                    b.Property<DateTimeOffset>("LastChange")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_change");
+
+                    b.Property<int>("RecordingState")
+                        .HasColumnType("integer")
+                        .HasColumnName("recording_state");
 
                     b.Property<int>("SubjectId")
                         .HasColumnType("integer")
@@ -180,10 +185,6 @@ namespace api.Data.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("title");
 
-                    b.Property<string>("TranscriptPath")
-                        .HasColumnType("text")
-                        .HasColumnName("transcript_path");
-
                     b.Property<int?>("UserId")
                         .HasColumnType("integer")
                         .HasColumnName("user_id");
@@ -191,16 +192,8 @@ namespace api.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_recordings");
 
-                    b.HasIndex("RecordingPath")
-                        .IsUnique()
-                        .HasDatabaseName("ix_recordings_recording_path");
-
                     b.HasIndex("SubjectId")
                         .HasDatabaseName("ix_recordings_subject_id");
-
-                    b.HasIndex("TranscriptPath")
-                        .IsUnique()
-                        .HasDatabaseName("ix_recordings_transcript_path");
 
                     b.HasIndex("UserId")
                         .HasDatabaseName("ix_recordings_user_id");

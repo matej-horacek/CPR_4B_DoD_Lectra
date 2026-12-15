@@ -11,6 +11,8 @@ using Npgsql;
 using Scalar.AspNetCore;
 using Microsoft.AspNetCore.HttpOverrides;
 
+
+
 var builder = WebApplication.CreateBuilder(args);
 var cfg = builder.Configuration;
 
@@ -44,8 +46,12 @@ builder.Services.AddCors(options =>
         });
 });
 
+PathUtil.Init();
+
 
 builder.Services.AddScoped<RecordingService>();
+builder.Services.AddScoped<ProcessingService>();
+builder.Services.AddScoped<GeminiService>();
 builder.Services.AddScoped<SubjectService>();
 builder.Services.AddScoped<AuthService>();
 
