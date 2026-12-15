@@ -260,7 +260,27 @@ namespace api.Services
                 : WrapPcmInWav(inlineData.Data, sampleRate: 24000, channels: 1, bitsPerSample: 16);
 
 
-            await System.IO.File.WriteAllBytesAsync(PathUtil.GetPodcastPath(recording.FileGUID), wavBytes);
+
+            using (var scope = _scopeFactory.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                try
+                {
+                    // Re-attach or fetch the recording in the new context so EF tracks it properly
+                    db.Attach(recording);
+                    await recording.UpdateState(RecordingState.OK | RecordingState.Voice, db);
+
+                    var destPath = PathUtil.GetNotePath(recording.FileGUID);
+
+                    await System.IO.File.WriteAllBytesAsync(PathUtil.GetPodcastPath(recording.FileGUID), wavBytes);
+                }
+                catch (Exception e)
+                {
+                    ILogger logger = scope.ServiceProvider.GetRequiredService<ILogger>();
+                    logger.LogError(e.ToString());
+                    // Log your exception here so failures aren't silently swallowed
+                }
+            }
         }
     }
 }
