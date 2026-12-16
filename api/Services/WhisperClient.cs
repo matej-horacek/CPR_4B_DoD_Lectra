@@ -20,12 +20,12 @@ public class WhisperClient : IWhisperClient
     }
 
     public async Task<WhisperJobAcceptedResponse> EnqueueTranscriptionAsync(
-        Stream audioStream,
-        string fileName,
-        string callbackUrl,
-        int? jobId = null,
-        string? language = null,
-        string? model = null,
+        Stream audioStream, 
+        string fileName, 
+        string callbackUrl, 
+        string? jobId = null,
+        string? language = null, 
+        string? model = null, 
         CancellationToken ct = default)
     {
         using var form = CreateMultipartForm(audioStream, fileName, callbackUrl, jobId.ToString(), language, model);

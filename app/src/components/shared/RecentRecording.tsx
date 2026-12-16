@@ -1,5 +1,6 @@
 import TranscriptionStatus from "@/enum/TranscriptionStatus";
 import { LessonDetail } from "@/models/DB/Database";
+import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Text, View } from "react-native";
 import { StyledButton } from "./StyledButton";
@@ -45,8 +46,13 @@ export const RecentLesson = ({
 	length,
 	lessonDetail,
 }: RecentLessonProps) => {
+	const router = useRouter();
 	const deleteLesson = () => {};
-	const editLesson = () => {};
+	const editLesson = () =>
+		router.navigate({
+			pathname: "/edit-lesson",
+			params: {lessonId: String(lessonDetail.id)},
+		});
 
 	return (
 		<StyledButton

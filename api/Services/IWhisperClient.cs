@@ -43,7 +43,7 @@ public interface IWhisperClient
         Stream audioStream,
         string fileName,
         string callbackUrl,
-        int? jobId = null,
+        string? jobId = null,
         string? language = null,
         string? model = null,
         CancellationToken ct = default

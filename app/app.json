@@ -40,7 +40,8 @@
         "android.permission.INTERNET"
       ],
       "predictiveBackGestureEnabled": false,
-      "package": "com.lectra.org"
+      "package": "com.lectra.org",
+      "allowBackup": false
     },
     "plugins": [
       [
@@ -80,7 +81,8 @@
             "customBuildFlags": "-DSQLITE_ENABLE_DBSTAT_VTAB=1 -DSQLITE_ENABLE_SNAPSHOT=1"
           }
         }
-      ]
+      ],
+      "expo-image"
     ],
     "web": {
       "output": "server",
