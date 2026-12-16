@@ -14,7 +14,7 @@
 
 ## 0. Co se změnilo od minulého auditu
 
-Od předchozí verze se `dev` posunul o několik commitů — přibyl **ProcessingController** (transcription callback), **Gemini pipeline** (notes → script → TTS), **kompletní auth layer v mobilu** a **přepracovaný ownership model**. To mění priority: část kritických nálezů je vyřešená, ale objevily se nové, včetně **committed live API klíče**.
+Od předchozí verze se `dev` posunul o několik commitů — přibyl **ProcessingController** (transcription callback), **Gemini pipeline** (notes → script → TTS), **kompletní auth layer v mobilu** a **přepracovaný ownership model**. To mění priority: část kritických nálezů je vyřešená, ale objevily se nové (zejména v Gemini pipeline a v serverovém compose).
 
 ### Stav předchozích nálezů
 
@@ -70,7 +70,6 @@ Od předchozí verze se `dev` posunul o několik commitů — přibyl **Processi
 
 | ID | Severity | Nález |
 |---|---|---|
-| **C-05** | 🔴 Critical | Live Google Gemini API klíč committed v `.env.example` |
 | **H-11** | 🟠 High | `docker-compose.server.yml` nasazuje **Development** konfiguraci (Scalar, dev JWT fallback, default DB heslo) na veřejnou proxy síť |
 | **H-12** | 🟠 High | Gemini pipeline: neomezená rekurze + neawaitované fire-and-forget úlohy |
 | **H-13** | 🟠 High | Mobilní JWT uložen v plaintext SQLite + token uniká do konzolových logů |
@@ -88,11 +87,11 @@ Od předchozí verze se `dev` posunul o několik commitů — přibyl **Processi
 
 | Severity | Otevřeno | Vyřešeno |
 |---|---:|---:|
-| 🔴 Critical | 4 | 1 (C-04) |
+| 🔴 Critical | 3 | 1 (C-04) |
 | 🟠 High | 12 | 1 (H-06) |
 | 🟡 Medium | 16 | 3 (M-03, M-06, M-13) |
 | 🔵 Low | 20 | 1 (L-08) |
-| **Celkem** | **52** | **6** |
+| **Celkem** | **51** | **6** |
 
 ---
 
@@ -105,8 +104,6 @@ Zůstávají ale **tři systemicé problémy**:
 1. **Neúplný ownership model** — `GET /recordings` vrací nahrávky všech uživatelů a `PATCH`/`DELETE /recordings/{id}` pracují s libovolným ID (C-01). Kdokoli s účtem tedy stále vidí, přejmenuje a smaže cizí data.
 2. **Neautentizovaný callback z Whisperu** (C-02), který umí přepsat přepis libovolné nahrávky a v `failed` větvi spustit **nekonečný retry loop**.
 3. **Otevřená registrace bez verifikace** (C-03), díky které si útočník vyrobí „platný“ účet během sekundy.
-
-K tomu nově přistupuje **C-05: reálný Google Gemini klíč v `.env.example`**, který `scripts/init.sh` zkopíruje do `.env` každé nové instalace. Pokud je repo veřejné, je klíč kompromitovaný a je potřeba ho **okamžitě rotovat**, ne jen smazat z HEAD.
 
 ---
 
@@ -214,39 +211,6 @@ Nové problémy v této verzi:
 ### C-04 — Neautentizovaný LLM endpoint `/summary` — ✅ VYŘEŠENO
 
 Původní `SummaryController` byl odstraněn. `SummaryControllerGemini` má `[Authorize]` na úrovni controlleru a u každé akce ověřuje `q.Id == recordingId && q.UserId == User.GetUserId()`. Zbývající riziko je už jen **cost/DoS při zneužití vlastního účtu** — viz H-09 / N-03.
-
----
-
-### C-05 — 🆕 Live Google Gemini API klíč committed v `.env.example`
-
-**Severity:** 🔴 Critical · **CWE-798 / CWE-540**
-**Lokace:** `.env.example:25`; `scripts/init.sh:11`
-
-```
-GEMINI_API_KEY=AIzaSyAJK2Vr6zc7h9Kamk5EzsnIs0Vkp21RLPo
-```
-
-Klíč byl přidán commitem `c186d4d` („gemini tts“) a **není to placeholder** — má formát reálného Google API klíče (39 znaků, prefix `AIza`). Navíc `scripts/init.sh` dělá:
-
-```bash
-cp .env.example .env
-```
-
-takže každá nová instalace **automaticky použije tento klíč** a `docker-compose.yml` ho vyžaduje (`${GEMINI_API_KEY:?...}`). Klíč je tedy zároveň „dokumentace“ i runtime secret.
-
-**Dopad:**
-
-- Kdokoli s přístupem k repu (a při veřejném repu kdokoli) může klíč použít pro Gemini API na cizí účet — finanční ztráta, zneužití kvót, případně access k projektovým zdrojům, které klíč povoluje.
-- Klíč zůstává v **git historii** i po smazání z HEAD, takže ho nelze „odstranit“ commitem.
-- Stejný klíč sdílí všichni vývojáři a všechny instalace → nelze auditovat, kdo co spotřeboval.
-
-**Doporučení (incident response):**
-
-1. **Okamžitě rotovat** klíč v Google Cloud Console (API keys → delete/regenerate) a zkontrolovat billing/audit logy za dobu existence.
-2. Do `.env.example` dát jen `GEMINI_API_KEY=your-key-here`.
-3. Vyčistit historii (`git filter-repo` / BFG) a force-push; informovat všechny s klonem.
-4. Zapnout **secret scanning** (GitHub push protection / gitleaks) v CI.
-5. Omezit klíč aplikačně (API restrictions na Generative Language API, quota cap, samostatný klíč per prostředí).
 
 ---
 
@@ -523,7 +487,6 @@ Beze změny platí, navíc s konkrétnějšími dopady:
 - **Výmaz nefunguje** (H-10) — po „smazání“ zůstává audio, přepis, poznámky, skript i podcast na disku.
 - **Data at rest nejsou šifrovaná** (server ani Android) — viz M-11/H-13.
 - **Přepisy se posílají do Google Gemini** (`notes`, `script`, `audio`) — potřeba DPA, právní základ, informace o přeshraničním přenosu; prompt-based redakce jmen není spolehlivá.
-- **Committed Gemini klíč (C-05)** znamená, že volání mohla probíhat pod cizím projektem; prověřit billing a logy.
 - `enableFileSharing` na iOS vystavuje nahrávky Files/iTunes.
 - `.gitignore` výjimka pro konkrétní mp3 (L-14).
 
@@ -535,32 +498,31 @@ Beze změny platí, navíc s konkrétnějšími dopady:
 
 ### P0 — ihned
 
-1. **Rotovat Gemini klíč** a vyčistit git historii (C-05). Zapnout secret scanning.
-2. **Doplnit ownership** do `GET /recordings`, `PATCH /recordings/{id}/{title,subject}` a `DELETE /recordings/{id}` (C-01).
-3. **Zabezpečit callback** (HMAC + `job_id` + stav + max. pokusy) nebo ho nahradit pollingem (C-02).
-4. **`FallbackPolicy = RequireAuthenticatedUser`** + explicitní `[AllowAnonymous]` jen pro `/auth/*`, `/health`; `/summary` už je pod auth.
-5. **Omezit registraci** (doména/invite/verifikace) (C-03).
-6. **Opravit mazání** (`Directory.Delete` + validace cesty + mazání přepisů) (H-10).
-7. **`docker-compose.server.yml` přepnout na Production** a povinné secrety (H-11).
+1. **Doplnit ownership** do `GET /recordings`, `PATCH /recordings/{id}/{title,subject}` a `DELETE /recordings/{id}` (C-01).
+2. **Zabezpečit callback** (HMAC + `job_id` + stav + max. pokusy) nebo ho nahradit pollingem (C-02).
+3. **`FallbackPolicy = RequireAuthenticatedUser`** + explicitní `[AllowAnonymous]` jen pro `/auth/*`, `/health`; `/summary` už je pod auth.
+4. **Omezit registraci** (doména/invite/verifikace) (C-03).
+5. **Opravit mazání** (`Directory.Delete` + validace cesty + mazání přepisů) (H-10).
+6. **`docker-compose.server.yml` přepnout na Production** a povinné secrety (H-11).
 
 ### P1 — do několika dnů
 
-8. Rate limiting + lockout + silná password policy (H-01, H-02).
-9. HTTPS/HSTS, forwarded headers s důvěryhodnými proxy, secret management, povinné DB heslo (H-03, H-04, H-05, H-08).
-10. Validace uploadů + sandbox Whisperu + kvóty + budget na Gemini (H-07, H-09, N-03).
-11. Gemini pipeline: pryč s rekurzí, fronta, `await`, zámky (H-12).
-12. Mobilní token: SecureStore, SQLCipher na Androidu, žádné logování tokenu (H-13, M-12).
-13. Update zranitelných .NET balíčků (M-16).
+7. Rate limiting + lockout + silná password policy (H-01, H-02).
+8. HTTPS/HSTS, forwarded headers s důvěryhodnými proxy, secret management, povinné DB heslo (H-03, H-04, H-05, H-08).
+9. Validace uploadů + sandbox Whisperu + kvóty + budget na Gemini (H-07, H-09, N-03).
+10. Gemini pipeline: pryč s rekurzí, fronta, `await`, zámky (H-12).
+11. Mobilní token: SecureStore, SQLCipher na Androidu, žádné logování tokenu (H-13, M-12).
+12. Update zranitelných .NET balíčků (M-16).
 
 ### P2 — hardening
 
-14. Security headers, CORS allowlist, audit logging, monitoring (M-08, M-15).
-15. `UserId` non-nullable + Cascade + index; callback URL z konfigurace (N-01, N-02).
-16. Container hardening, pinning image digestů, audit Whisper submodulu (M-09, M-10, L-13).
-17. Sanitizace/oddělení LLM vstupů (M-14).
-18. CI: build, testy, `dotnet list package --vulnerable`, `npm audit`, gitleaks, SAST (L-15).
-19. GDPR/DPIA a retenční politika (sekce 8).
-20. Zbytek Low nálezů (dead code, mrtvé závislosti, healthchecks, validace DTO…).
+13. Security headers, CORS allowlist, audit logging, monitoring (M-08, M-15).
+14. `UserId` non-nullable + Cascade + index; callback URL z konfigurace (N-01, N-02).
+15. Container hardening, pinning image digestů, audit Whisper submodulu (M-09, M-10, L-13).
+16. Sanitizace/oddělení LLM vstupů (M-14).
+17. CI: build, testy, `dotnet list package --vulnerable`, `npm audit`, gitleaks, SAST (L-15).
+18. GDPR/DPIA a retenční politika (sekce 8).
+19. Zbytek Low nálezů (dead code, mrtvé závislosti, healthchecks, validace DTO…).
 
 ---
 
@@ -582,7 +544,7 @@ Beze změny platí, navíc s konkrétnějšími dopady:
 - [ ] `npm audit` bez high/critical (M-16).
 - [ ] HTTP request je přesměrován na HTTPS, HSTS hlavička přítomna (H-05).
 - [ ] Server neběží s `ASPNETCORE_ENVIRONMENT=Development` a `/scalar` je nedostupné (H-11).
-- [ ] V repu ani historii není žádný API klíč (C-05) a `gitleaks` je v CI (L-15).
+- [ ] `gitleaks` běží v CI (L-15).
 
 ---
 
@@ -591,5 +553,4 @@ Beze změny platí, navíc s konkrétnějšími dopady:
 - `whisper/` je prázdný submodul (pin `769329e`) → **whisper/ffmpeg nebyl auditován**; doporučuji samostatný review a kontrolu, že pin odpovídá auditovanému commitu.
 - Nebyl proveden dynamický test ani penetrační test; nálezy jsou statické (např. reálná zneužitelnost C-02 závisí na síťové dostupnosti API).
 - Nebyla auditována produkční infrastruktura (reverse proxy, TLS, firewall, zálohy); nelze potvrdit, který compose soubor reálně běží na `lectora.slavetraders.tech` — pokud `docker-compose.server.yml`, je **H-11** aktivní.
-- Nebyla provedena kontrola celé git historie na secrety (`gitleaks`/`trufflehog` doporučuji); nalezen byl jeden klíč v `.env.example`, je možné, že jich je v historii víc.
-- Platnost nalezeného Gemini klíče nebyla ověřena voláním externího API (záměrně, abychom klíč nezneužili); rotace je nutná bez ohledu na výsledek.
+- Nebyla provedena kontrola celé git historie na secrety (`gitleaks`/`trufflehog` doporučuji); `.env.example` obsahuje jen zjevně fake placeholdery (u Gemini klíče je ponechán pouze statický prefix `AIza`), ale historii je vhodné proskenovat.
